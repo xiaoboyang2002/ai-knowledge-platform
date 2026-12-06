@@ -1,12 +1,13 @@
 """健康检查 & 统计。"""
 from __future__ import annotations
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
 from app.config import settings
 from app.models.schemas import StatsOut
 from app.repositories.doc_repo import DocRepo
 from app.routers import deps
+from app.service_auth import require_service_token
 from app.services.llm import LLMClient
 
 router = APIRouter(tags=["system"])
@@ -24,7 +25,8 @@ def health():
     }
 
 
-@router.get("/documents/stats", response_model=StatsOut)
+@router.get("/documents/stats", response_model=StatsOut,
+            dependencies=[Depends(require_service_token)])
 def stats():
     store = deps.get_retriever().store
     s = DocRepo().stats()

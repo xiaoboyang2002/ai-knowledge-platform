@@ -4,7 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Iterator
 
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.config import BACKEND_ROOT, settings
@@ -50,6 +50,15 @@ SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False
 def init_db() -> None:
     from app.models import orm  # noqa: F401  确保模型已注册
     Base.metadata.create_all(engine)
+    # 兼容 P1 之前的本地 SQLite 库：create_all 不会给旧表补列。
+    if _is_sqlite:
+        columns = {column["name"] for column in inspect(engine).get_columns("conversations")}
+        if "owner_id" not in columns:
+            with engine.begin() as connection:
+                connection.execute(text("ALTER TABLE conversations ADD COLUMN owner_id INTEGER"))
+                connection.execute(
+                    text("CREATE INDEX IF NOT EXISTS ix_conversations_owner_id ON conversations (owner_id)")
+                )
 
 
 def get_db() -> Iterator[Session]:

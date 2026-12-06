@@ -6,6 +6,7 @@ import json
 from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy.orm import Session
 
+from app.auth import CurrentUser, require_permission
 from app.db import get_db
 from app.models.schemas import (ConversationCreate, ConversationOut, ConversationUpdate,
                                 MessageOut)
@@ -29,29 +30,44 @@ def _msg_out(msg) -> MessageOut:
 
 
 @router.get("", response_model=list[ConversationOut])
-def list_conversations(db: Session = Depends(get_db)):
-    return [_conv_out(c, n) for c, n in repo.list_conversations(db)]
+def list_conversations(
+    current_user: CurrentUser = Depends(require_permission("chat:use")),
+    db: Session = Depends(get_db),
+):
+    return [_conv_out(c, n) for c, n in repo.list_conversations(db, current_user.id)]
 
 
 @router.post("", response_model=ConversationOut)
-def create_conversation(body: ConversationCreate, db: Session = Depends(get_db)):
+def create_conversation(
+    body: ConversationCreate,
+    current_user: CurrentUser = Depends(require_permission("chat:use")),
+    db: Session = Depends(get_db),
+):
     conv = repo.create_conversation(db, title=body.title, model=body.model or "",
-                                    use_kb=body.use_kb)
+                                    use_kb=body.use_kb, owner_id=current_user.id)
     return _conv_out(conv)
 
 
 @router.get("/{conversation_id}", response_model=ConversationOut)
-def get_conversation(conversation_id: str, db: Session = Depends(get_db)):
-    conv = repo.get_conversation(db, conversation_id)
+def get_conversation(
+    conversation_id: str,
+    current_user: CurrentUser = Depends(require_permission("chat:use")),
+    db: Session = Depends(get_db),
+):
+    conv = repo.get_conversation(db, conversation_id, owner_id=current_user.id)
     if conv is None:
         raise HTTPException(404, "会话不存在")
     return _conv_out(conv, len(conv.messages))
 
 
 @router.patch("/{conversation_id}", response_model=ConversationOut)
-def update_conversation(conversation_id: str, body: ConversationUpdate,
-                        db: Session = Depends(get_db)):
-    conv = repo.get_conversation(db, conversation_id)
+def update_conversation(
+    conversation_id: str,
+    body: ConversationUpdate,
+    current_user: CurrentUser = Depends(require_permission("chat:use")),
+    db: Session = Depends(get_db),
+):
+    conv = repo.get_conversation(db, conversation_id, owner_id=current_user.id)
     if conv is None:
         raise HTTPException(404, "会话不存在")
     conv = repo.update_conversation(db, conv, title=body.title, model=body.model,
@@ -60,8 +76,12 @@ def update_conversation(conversation_id: str, body: ConversationUpdate,
 
 
 @router.delete("/{conversation_id}", status_code=204)
-def delete_conversation(conversation_id: str, db: Session = Depends(get_db)):
-    conv = repo.get_conversation(db, conversation_id)
+def delete_conversation(
+    conversation_id: str,
+    current_user: CurrentUser = Depends(require_permission("chat:use")),
+    db: Session = Depends(get_db),
+):
+    conv = repo.get_conversation(db, conversation_id, owner_id=current_user.id)
     if conv is None:
         raise HTTPException(404, "会话不存在")
     repo.delete_conversation(db, conv)
@@ -69,8 +89,12 @@ def delete_conversation(conversation_id: str, db: Session = Depends(get_db)):
 
 
 @router.get("/{conversation_id}/messages", response_model=list[MessageOut])
-def list_messages(conversation_id: str, db: Session = Depends(get_db)):
-    conv = repo.get_conversation(db, conversation_id)
+def list_messages(
+    conversation_id: str,
+    current_user: CurrentUser = Depends(require_permission("chat:use")),
+    db: Session = Depends(get_db),
+):
+    conv = repo.get_conversation(db, conversation_id, owner_id=current_user.id)
     if conv is None:
         raise HTTPException(404, "会话不存在")
     return [_msg_out(m) for m in repo.list_messages(db, conversation_id)]

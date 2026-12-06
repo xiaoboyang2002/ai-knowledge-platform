@@ -1,13 +1,14 @@
 """问答接口：/chat (SSE 流式) 与 /chat/answer (JSON，评测用)。"""
 from __future__ import annotations
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse
 
 from app.models.schemas import ChatAnswer, ChatRequest
 from app.routers import deps
+from app.service_auth import require_service_token
 
-router = APIRouter(tags=["chat"])
+router = APIRouter(tags=["chat"], dependencies=[Depends(require_service_token)])
 
 
 @router.post("/chat")

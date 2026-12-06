@@ -3,10 +3,16 @@ from __future__ import annotations
 
 import os
 import tempfile
+from datetime import datetime, timedelta, timezone
 
 # 必须在导入 app 之前设置，settings 在模块导入时实例化
 os.environ["DATABASE_URL"] = f"sqlite:///{tempfile.mkdtemp(prefix='ai-chat-test-')}/test.db"
+os.environ["JWT_SECRET"] = "test-secret-0123456789-0123456789-abcdef"
+os.environ["JWT_ISSUER"] = "rbac-admin"
+os.environ["JWT_AUDIENCE"] = "knowledge-platform"
+os.environ["RAG_SERVICE_TOKEN"] = "test-rag-token"
 
+import jwt  # noqa: E402
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
@@ -14,6 +20,33 @@ from app.db import Base, engine  # noqa: E402
 from app.main import app  # noqa: E402
 from app.routers.deps import get_chat_service  # noqa: E402
 from app.services.chat_service import ChatService  # noqa: E402
+
+JWT_SECRET = os.environ["JWT_SECRET"]
+
+
+def make_token(
+    user_id: int = 1,
+    username: str = "admin",
+    permissions: list[str] | None = None,
+    is_superuser: bool = True,
+) -> str:
+    now = datetime.now(timezone.utc)
+    payload = {
+        "sub": str(user_id),
+        "username": username,
+        "roles": ["admin"] if is_superuser else ["viewer"],
+        "permissions": permissions if permissions is not None else [
+            "chat:use", "user:read", "user:write", "role:read", "role:write",
+            "document:read", "document:write",
+        ],
+        "is_superuser": is_superuser,
+        "iss": "rbac-admin",
+        "aud": "knowledge-platform",
+        "iat": now,
+        "exp": now + timedelta(hours=1),
+        "type": "access",
+    }
+    return jwt.encode(payload, JWT_SECRET, algorithm="HS256")
 
 
 class FakeOllama:
@@ -32,7 +65,7 @@ class FakeOllama:
 
 
 class FakeKB:
-    async def stream_answer(self, question, session_id, rerank=None):
+    async def stream_answer(self, question, session_id, rerank=None, **kwargs):
         yield "token", {"t": "根据知识库"}
         yield "sources", {"sources": [{"idx": 1, "source": "tutorial/body.md", "score": 0.9}]}
         yield "token", {"t": "，答案是 42。"}
@@ -54,20 +87,42 @@ def parse_sse(text: str) -> list[tuple[str, dict]]:
 
 
 @pytest.fixture()
-def client():
+def auth_headers():
+    return {"Authorization": f"Bearer {make_token()}"}
+
+
+@pytest.fixture()
+def viewer_headers():
+    return {"Authorization": f"Bearer {make_token(user_id=3, username='viewer',
+                                                    permissions=['chat:use', 'document:read'],
+                                                    is_superuser=False)}"}
+
+
+@pytest.fixture()
+def other_headers():
+    return {"Authorization": f"Bearer {make_token(user_id=2, username='editor',
+                                                    permissions=['chat:use', 'document:read',
+                                                                 'document:write'],
+                                                    is_superuser=False)}"}
+
+
+@pytest.fixture()
+def client(auth_headers):
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
     app.dependency_overrides[get_chat_service] = lambda: ChatService(ollama=FakeOllama(), kb=FakeKB())
     with TestClient(app) as c:
+        c.headers.update(auth_headers)
         yield c
     app.dependency_overrides.clear()
 
 
 @pytest.fixture()
-def boom_client():
+def boom_client(auth_headers):
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
     app.dependency_overrides[get_chat_service] = lambda: ChatService(ollama=FakeOllama(boom=True), kb=FakeKB())
     with TestClient(app) as c:
+        c.headers.update(auth_headers)
         yield c
     app.dependency_overrides.clear()

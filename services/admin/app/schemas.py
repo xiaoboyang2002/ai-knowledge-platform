@@ -122,6 +122,11 @@ class TokenOut(BaseModel):
     token_type: str = "bearer"
     expires_in: int
     user: UserOut
+    permissions: list[str] = []
+
+
+class MeOut(UserOut):
+    permissions: list[str] = []
 
 
 class HealthOut(BaseModel):

@@ -6,6 +6,7 @@ import json
 from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse
 
+from app.auth import CurrentUser, require_permission
 from app.models.schemas import ChatRequest
 from app.routers.deps import get_chat_service
 from app.services.chat_service import ChatService
@@ -24,9 +25,15 @@ def _sse(event: str, data: dict) -> str:
 
 
 @router.post("/chat")
-async def chat(req: ChatRequest, svc: ChatService = Depends(get_chat_service)):
+async def chat(
+    req: ChatRequest,
+    current_user: CurrentUser = Depends(require_permission("chat:use")),
+    svc: ChatService = Depends(get_chat_service),
+):
     async def gen():
-        async for event, payload in svc.stream(req):
+        async for event, payload in svc.stream(
+            req, current_user.id, current_user.permissions, current_user.is_superuser
+        ):
             yield _sse(event, payload)
 
     return StreamingResponse(gen(), media_type="text/event-stream", headers=SSE_HEADERS)

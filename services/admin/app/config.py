@@ -25,6 +25,8 @@ class Settings(BaseSettings):
 
     jwt_secret: str = "dev-secret-change-me-please-32-bytes-minimum"
     jwt_algorithm: str = "HS256"
+    jwt_issuer: str = "rbac-admin"
+    jwt_audience: str = "knowledge-platform"
     access_token_expire_minutes: int = 120
 
     cors_origins: list[str] = [

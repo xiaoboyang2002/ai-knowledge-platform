@@ -25,6 +25,7 @@ services/rag/data/corpus/*
 **/node_modules/
 **/dist/
 **/.vite/
+**/*.tsbuildinfo
 
 # ===== Tests / reports =====
 **/reports/*.jtl

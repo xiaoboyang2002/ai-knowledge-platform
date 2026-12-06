@@ -1,15 +1,20 @@
 """API 单测：用 FastAPI TestClient + monkeypatch 替换 LLM/检索，不依赖 Ollama。"""
 import json
+import os
+
+os.environ["RAG_SERVICE_TOKEN"] = "test-rag-token"
 
 import pytest
 from fastapi.testclient import TestClient
 
+from app.config import settings
 from app.main import app
 from app.routers import deps
 from app.services.qa_service import QAService
 from app.services.vector_store import SearchHit
 
 client = TestClient(app)
+client.headers.update({"X-Service-Token": settings.rag_service_token})
 
 
 class FakeRetriever:
@@ -101,3 +106,9 @@ def test_chat_sse_events_in_order(fake_qa):
 def test_validation_error():
     r = client.post("/chat/answer", json={"question": ""})
     assert r.status_code == 422
+
+
+def test_chat_requires_service_token(fake_qa):
+    raw = TestClient(app)
+    r = raw.post("/chat/answer", json={"question": "FastAPI 是什么？"})
+    assert r.status_code == 401

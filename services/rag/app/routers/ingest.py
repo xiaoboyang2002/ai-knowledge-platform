@@ -1,13 +1,14 @@
 """文档入库 / 列表 / 删除 / 会话历史。"""
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.models.schemas import DocumentOut, IngestRequest, IngestResponse, SessionOut
 from app.repositories.doc_repo import DocRepo
 from app.routers import deps
+from app.service_auth import require_service_token
 
-router = APIRouter(tags=["documents"])
+router = APIRouter(tags=["documents"], dependencies=[Depends(require_service_token)])
 
 
 @router.post("/ingest", response_model=IngestResponse)

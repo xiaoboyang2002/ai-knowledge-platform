@@ -5,9 +5,9 @@ from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
 from app.db import get_db
-from app.dependencies import get_current_user
+from app.dependencies import get_current_user, permission_codes
 from app.models import User
-from app.schemas import TokenOut, UserOut
+from app.schemas import MeOut, TokenOut, UserOut
 from app.security import create_access_token
 from app.services.auth_service import AuthService
 
@@ -26,14 +26,25 @@ def login(
             detail="用户名或密码错误",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    token, expires_in = create_access_token(str(user.id))
+    codes = sorted(permission_codes(user))
+    token, expires_in = create_access_token(
+        str(user.id),
+        username=user.username,
+        roles=sorted(role.name for role in user.roles),
+        permissions=codes,
+        is_superuser=user.is_superuser,
+    )
     return TokenOut(
         access_token=token,
         expires_in=expires_in,
         user=UserOut.model_validate(user),
+        permissions=codes,
     )
 
 
-@router.get("/me", response_model=UserOut, summary="当前登录用户")
+@router.get("/me", response_model=MeOut, summary="当前登录用户")
 def me(current_user: User = Depends(get_current_user)):
-    return current_user
+    return MeOut(
+        **UserOut.model_validate(current_user).model_dump(),
+        permissions=sorted(permission_codes(current_user)),
+    )

@@ -36,10 +36,12 @@ class ChatService:
         self.kb = kb or KBClient()
 
     # ---------- 主流程 ----------
-    async def stream(self, req: ChatRequest) -> AsyncIterator[tuple[str, dict]]:
+    async def stream(self, req: ChatRequest, user_id: int,
+                     permissions: frozenset[str] = frozenset(),
+                     is_superuser: bool = False) -> AsyncIterator[tuple[str, dict]]:
         started = time.perf_counter()
         try:
-            prepared = self._prepare(req)
+            prepared = self._prepare(req, user_id, permissions, is_superuser)
         except ValueError as exc:
             yield "error", {"message": str(exc)}
             return
@@ -74,7 +76,13 @@ class ChatService:
 
         try:
             if use_kb:
-                async for kind, payload in self.kb.stream_answer(question, session_id=f"kb-{conv_id}"):
+                async for kind, payload in self.kb.stream_answer(
+                    question,
+                    session_id=f"kb-{conv_id}",
+                    user_id=user_id,
+                    permissions=sorted(permissions),
+                    is_superuser=is_superuser,
+                ):
                     if kind == "token":
                         t = payload.get("t", "")
                         if not t:
@@ -115,16 +123,17 @@ class ChatService:
                        "stopped": False}
 
     # ---------- 准备：会话 / 消息 / 上下文 ----------
-    def _prepare(self, req: ChatRequest):
+    def _prepare(self, req: ChatRequest, user_id: int, permissions: frozenset[str],
+                 is_superuser: bool):
         with SessionLocal() as db:
             if req.conversation_id:
-                conv = repo.get_conversation(db, req.conversation_id)
+                conv = repo.get_conversation(db, req.conversation_id, owner_id=user_id)
                 if conv is None:
                     raise ValueError("会话不存在")
             else:
                 title = (req.content or "新会话").strip().replace("\n", " ")[:24] or "新会话"
                 conv = repo.create_conversation(db, title=title, model=req.model or settings.llm_model,
-                                                use_kb=bool(req.use_kb))
+                                                use_kb=bool(req.use_kb), owner_id=user_id)
 
             question = (req.content or "").strip()
             if req.edit_message_id:
@@ -147,6 +156,8 @@ class ChatService:
 
             model = req.model or conv.model or settings.llm_model
             use_kb = req.use_kb if req.use_kb is not None else conv.use_kb
+            if use_kb and not is_superuser and "document:read" not in permissions:
+                raise ValueError("缺少权限：document:read")
             repo.update_conversation(db, conv, model=model, use_kb=use_kb)
 
             # 会话是提前建好的（标题仍是“新会话”）时，用首条消息补一个可读标题

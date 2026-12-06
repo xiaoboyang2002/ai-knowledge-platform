@@ -1,16 +1,60 @@
 import type { ChatPayload, Conversation, Message, Meta } from './types'
+import { getToken, handleUnauthorized, type AuthUser } from './auth-session'
+
+export interface LoginResponse {
+  access_token: string
+  token_type: string
+  expires_in: number
+  user: AuthUser
+  permissions: string[]
+}
+
+function authHeaders(extra?: HeadersInit): Headers {
+  const headers = new Headers(extra)
+  const token = getToken()
+  if (token) headers.set('Authorization', `Bearer ${token}`)
+  return headers
+}
+
+async function errorText(resp: Response): Promise<string> {
+  const text = await resp.text().catch(() => '')
+  try {
+    const data = JSON.parse(text) as { detail?: string }
+    return data.detail || text.slice(0, 200)
+  } catch {
+    return text.slice(0, 200)
+  }
+}
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
+  const headers = authHeaders(init?.headers)
+  if (!headers.has('Content-Type')) headers.set('Content-Type', 'application/json')
   const resp = await fetch(url, {
-    headers: { 'Content-Type': 'application/json' },
     ...init,
+    headers,
   })
+  if (resp.status === 401) {
+    handleUnauthorized()
+    throw new Error('登录已过期，请重新登录')
+  }
   if (!resp.ok) {
-    const text = await resp.text().catch(() => '')
-    throw new Error(`${resp.status} ${text.slice(0, 200)}`)
+    throw new Error(`${resp.status} ${await errorText(resp)}`)
   }
   if (resp.status === 204) return undefined as T
   return resp.json() as Promise<T>
+}
+
+export async function loginRequest(username: string, password: string): Promise<LoginResponse> {
+  const body = new URLSearchParams({ username, password })
+  const resp = await fetch('/api/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body,
+  })
+  if (!resp.ok) {
+    throw new Error((await errorText(resp)) || '用户名或密码错误')
+  }
+  return resp.json() as Promise<LoginResponse>
 }
 
 export const api = {
@@ -41,10 +85,14 @@ export async function streamChat(
 ): Promise<void> {
   const resp = await fetch('/api/chat', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: authHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify(payload),
     signal,
   })
+  if (resp.status === 401) {
+    handleUnauthorized()
+    throw new Error('登录已过期，请重新登录')
+  }
   if (!resp.ok || !resp.body) {
     throw new Error(`请求失败：${resp.status}`)
   }

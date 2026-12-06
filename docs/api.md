@@ -53,6 +53,13 @@ Content-Type: application/json
 - `rag` 只接受 `X-Service-Token` 正确的请求。
 - 公网 Nginx 不转发 `/internal/*`，P1 阶段 `/chat` 也只在开发网络内使用。
 
+### 浏览器端
+
+- 登录响应写入 `localStorage.platform_token`、`platform_user`、`platform_permissions`。
+- 所有 `/api` 请求自动带 `Authorization: Bearer <jwt>`；SSE 的 `/api/chat` 同理。
+- 收到 401 时清理本地会话并跳转 `/login`；未登录访问 `/chat` 由路由守卫拦截。
+- 开发期 Vite 将 `/api/auth|users|roles|permissions|documents` 代理到 `admin:8200`，其余 `/api` 代理到 `chat:8100`。
+
 ## P2：文档同步（待实现）
 
 ```http

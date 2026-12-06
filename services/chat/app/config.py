@@ -18,6 +18,12 @@ class Settings(BaseSettings):
     app_name: str = "AI Chat"
     env: str = "dev"
 
+    # ---- 统一认证（与 admin 相同）----
+    jwt_secret: str = "dev-secret-change-me-please-32-bytes-minimum"
+    jwt_algorithm: str = "HS256"
+    jwt_issuer: str = "rbac-admin"
+    jwt_audience: str = "knowledge-platform"
+
     # ---- LLM（本地 Ollama）----
     ollama_base_url: str = "http://localhost:11434"
     llm_model: str = "qwen3.5:9b"
@@ -30,6 +36,7 @@ class Settings(BaseSettings):
     kb_base_url: str = "http://127.0.0.1:8000"
     kb_rerank: bool = True
     kb_timeout: float = 300.0
+    rag_service_token: str = "dev-rag-service-token-change-me"
 
     # ---- 存储 ----
     database_url: str = "sqlite:///data/chat.db"

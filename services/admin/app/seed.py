@@ -8,6 +8,7 @@ from app.models import Document, Permission, Role, User
 from app.security import hash_password
 
 PERMISSIONS = [
+    ("chat:use", "使用聊天", "登录后调用聊天与知识库问答"),
     ("user:read", "查看用户", "读取用户列表与详情"),
     ("user:write", "管理用户", "新建、修改、删除用户"),
     ("role:read", "查看角色", "读取角色与权限"),
@@ -18,8 +19,8 @@ PERMISSIONS = [
 
 ROLE_DEFS = {
     "admin": [code for code, _, _ in PERMISSIONS],
-    "editor": ["document:read", "document:write"],
-    "viewer": ["document:read"],
+    "editor": ["chat:use", "document:read", "document:write"],
+    "viewer": ["chat:use", "document:read"],
 }
 
 DEMO_USERS = [

@@ -1,5 +1,5 @@
 {
-  "name": "ai-chat-web",
+  "name": "ai-knowledge-platform-web",
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -16,7 +16,8 @@
     "dompurify": "^3.5.1",
     "marked": "^18.4.0",
     "pinia": "^2.3.0",
-    "vue": "^3.5.13"
+    "vue": "^3.5.13",
+    "vue-router": "^4.6.5"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",

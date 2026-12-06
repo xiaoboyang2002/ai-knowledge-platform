@@ -25,6 +25,7 @@ class Conversation(Base):
     title: Mapped[str] = mapped_column(String(200), default="新会话")
     model: Mapped[str] = mapped_column(String(80), default="")
     use_kb: Mapped[bool] = mapped_column(Boolean, default=False)
+    owner_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)
 

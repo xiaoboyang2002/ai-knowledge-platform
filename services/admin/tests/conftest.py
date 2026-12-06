@@ -65,6 +65,7 @@ def client(db):
 @pytest.fixture
 def seeded(db):
     permission_defs = [
+        ("chat:use", "使用聊天"),
         ("user:read", "查看用户"),
         ("user:write", "管理用户"),
         ("role:read", "查看角色"),
@@ -82,9 +83,9 @@ def seeded(db):
     admin_role = Role(name="admin", permissions=list(permissions.values()))
     editor_role = Role(
         name="editor",
-        permissions=[permissions["document:read"], permissions["document:write"]],
+        permissions=[permissions["chat:use"], permissions["document:read"], permissions["document:write"]],
     )
-    viewer_role = Role(name="viewer", permissions=[permissions["document:read"]])
+    viewer_role = Role(name="viewer", permissions=[permissions["chat:use"], permissions["document:read"]])
     db.add_all([admin_role, editor_role, viewer_role])
     db.flush()
 

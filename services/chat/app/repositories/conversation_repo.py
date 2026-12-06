@@ -14,23 +14,29 @@ def _touch(conv: Conversation) -> None:
     conv.updated_at = datetime.now(timezone.utc)
 
 
-def list_conversations(db: Session) -> list[tuple[Conversation, int]]:
+def list_conversations(db: Session, owner_id: int) -> list[tuple[Conversation, int]]:
     rows = db.execute(
         select(Conversation, func.count(Message.id))
         .outerjoin(Message, Message.conversation_id == Conversation.id)
+        .where(Conversation.owner_id == owner_id)
         .group_by(Conversation.id)
         .order_by(Conversation.updated_at.desc())
     ).all()
     return [(c, n) for c, n in rows]
 
 
-def get_conversation(db: Session, conversation_id: str) -> Conversation | None:
-    return db.get(Conversation, conversation_id)
+def get_conversation(db: Session, conversation_id: str, owner_id: int | None = None) -> Conversation | None:
+    conv = db.get(Conversation, conversation_id)
+    if conv is None:
+        return None
+    if owner_id is not None and conv.owner_id != owner_id:
+        return None
+    return conv
 
 
 def create_conversation(db: Session, title: str = "新会话", model: str = "",
-                        use_kb: bool = False) -> Conversation:
-    conv = Conversation(title=title or "新会话", model=model, use_kb=use_kb)
+                        use_kb: bool = False, owner_id: int | None = None) -> Conversation:
+    conv = Conversation(title=title or "新会话", model=model, use_kb=use_kb, owner_id=owner_id)
     db.add(conv)
     db.commit()
     db.refresh(conv)

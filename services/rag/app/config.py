@@ -41,7 +41,8 @@ class Settings(BaseSettings):
     # 其他
     log_level: str = "INFO"
     max_history_turns: int = 6
-    cors_origins: str = '["http://localhost:5173","http://127.0.0.1:5173"]'
+    rag_service_token: str = "dev-rag-service-token-change-me"
+    cors_origins: str = '["http://localhost:5173","http://127.0.0.1:5173","http://localhost:8080","http://127.0.0.1:8080"]'
     request_timeout: float = 180.0
 
     @property

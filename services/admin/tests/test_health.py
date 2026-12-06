@@ -23,7 +23,7 @@ def test_meta_and_root(client, seeded):
 def test_permissions_list_and_create(client, seeded, admin_headers):
     listed = client.get("/api/permissions", headers=admin_headers)
     assert listed.status_code == 200
-    assert len(listed.json()) == 6
+    assert len(listed.json()) == 7
 
     created = client.post(
         "/api/permissions",

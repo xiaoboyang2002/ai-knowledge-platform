@@ -2,7 +2,7 @@
 
 企业知识库智能问答平台：把 RAG 检索、AI 聊天工作台和 RBAC 治理合并成一个项目。
 
-> 当前进度：P0（总仓迁移）+ P1（统一登录与会话隔离）实施中。P2 文档同步、P3 后台页面、P4 统一部署尚未开始。
+> 当前进度：P0（总仓迁移）+ P1（统一登录与会话隔离）已完成并联调。P2 文档同步、P3 后台页面、P4 统一部署尚未开始。
 
 ## 结构
 
@@ -82,6 +82,33 @@ $env:PYTHON_RAG   = "E:\path\to\rag\.venv\Scripts\python.exe"
 
 P1 完成后，`admin` 的 token 可以直接访问 `chat`；匿名访问返回 401。
 
+### P1 已实现
+
+- `admin` 签发平台 JWT，claims 带 `permissions`、`iss`、`aud`；`/api/auth/me` 同时返回权限。
+- `chat` 校验 JWT 与 `chat:use`，按 `owner_id` 隔离会话；别人的会话返回 404。
+- `rag` 内部接口只认 `X-Service-Token`，`/health` 保持公开。
+- `web` 增加 `/login`、`/chat` 路由、auth store、请求自动带 `Authorization`、401 自动回登录页。
+- 新增 `web/scripts/e2e-login.mjs`，覆盖未登录跳转、登录、刷新保持、退出清理。
+
+### P1 验证
+
+```powershell
+# 后端
+cd services/admin;  python -m pytest -q   # 27 passed
+cd services/chat;   python -m pytest -q   # 15 passed
+cd services/rag;    python -m pytest -q   # 25 passed
+
+# 前端（先启动 admin/chat/rag 与 npm run dev）
+cd web
+npm run build
+npm test -- --run                          # 11 passed
+node scripts/e2e-login.mjs                 # 6/6 passed
+```
+
+本地联调时，`services/admin/.env` 与 `services/chat/.env` 必须使用同一个
+`JWT_SECRET`，`services/chat/.env` 与 `services/rag/.env` 必须使用同一个
+`RAG_SERVICE_TOKEN`。
+
 ## 文档
 
 - `docs/architecture.md`：目标架构和请求链路
@@ -91,7 +118,8 @@ P1 完成后，`admin` 的 token 可以直接访问 `chat`；匿名访问返回 
 
 ## 已知限制
 
-- 目前仍是三个独立服务，尚未加 Nginx 总入口。
+- 目前仍是三个独立服务，开发期由 Vite 代理；尚未加 Nginx 总入口。
+- 生产 Nginx 的 `/api/auth`、`/api/users` 等 admin 路由随 P4 接入。
 - 文档主数据尚未同步到 RAG 索引（P2）。
 - 后台管理页面尚未迁移到 Vue（P3）。
 - 本机没有 Docker，Compose 将在 P4 补齐并验证。
