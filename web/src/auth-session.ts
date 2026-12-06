@@ -34,6 +34,12 @@ export function getStoredPermissions(): string[] {
   }
 }
 
+export function hasStoredPermission(code: string): boolean {
+  const user = getStoredUser()
+  if (user?.is_superuser) return true
+  return getStoredPermissions().includes(code)
+}
+
 export function saveSession(token: string, user: AuthUser, permissions: string[]) {
   localStorage.setItem(TOKEN_KEY, token)
   localStorage.setItem(USER_KEY, JSON.stringify(user))

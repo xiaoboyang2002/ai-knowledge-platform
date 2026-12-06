@@ -105,15 +105,23 @@ async function copyAnswer() {
 
         <div v-if="message.sources?.length" class="sources">
           <div class="sources-label">引用来源</div>
-          <span
-            v-for="(s, i) in message.sources.slice(0, 5)"
-            :key="i"
-            class="source-chip"
-            :title="s.snippet || s.source"
-          >
-            [{{ s.idx ?? i + 1 }}] {{ s.title || s.source }}
-            <span v-if="s.document_id != null" class="source-doc">#{{ s.document_id }}</span>
-          </span>
+          <template v-for="(s, i) in message.sources.slice(0, 5)" :key="i">
+            <a
+              v-if="s.document_id != null"
+              class="source-chip source-link"
+              data-testid="source-link"
+              :href="`/documents/${s.document_id}`"
+              target="_blank"
+              rel="noopener"
+              :title="s.snippet || s.source"
+            >
+              [{{ s.idx ?? i + 1 }}] {{ s.title || s.source }}
+              <span class="source-doc">#{{ s.document_id }}</span>
+            </a>
+            <span v-else class="source-chip" :title="s.snippet || s.source">
+              [{{ s.idx ?? i + 1 }}] {{ s.title || s.source }}
+            </span>
+          </template>
         </div>
       </div>
 

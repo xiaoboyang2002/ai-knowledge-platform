@@ -57,8 +57,21 @@ Content-Type: application/json
 
 - 登录响应写入 `localStorage.platform_token`、`platform_user`、`platform_permissions`。
 - 所有 `/api` 请求自动带 `Authorization: Bearer <jwt>`；SSE 的 `/api/chat` 同理。
-- 收到 401 时清理本地会话并跳转 `/login`；未登录访问 `/chat` 由路由守卫拦截。
+- 收到 401 时清理本地会话并跳转 `/login`；未登录访问受保护页面由路由守卫拦截。
 - 开发期 Vite 将 `/api/auth|users|roles|permissions|documents` 代理到 `admin:8200`，其余 `/api` 代理到 `chat:8100`。
+
+P3 页面路由：
+
+| 路由 | 权限 | 说明 |
+|---|---|---|
+| `/login` | 公开 | 登录页 |
+| `/chat` | 登录 | 聊天、知识库模式、用户菜单 |
+| `/admin/documents` | `document:write` | 文档 CRUD、发布/下架、索引状态 |
+| `/admin/users` | `user:write` | 用户列表、新建、启停、角色分配 |
+| `/admin/roles` | `role:write` | 角色与权限勾选 |
+| `/documents/:id` | `document:read` | 引用跳转的只读文档页 |
+
+viewer 只有 `chat:use` 与 `document:read`，因此看不到后台入口；直接访问 `/admin/*` 会被重定向到 `/chat`。
 
 ## P2：文档同步
 

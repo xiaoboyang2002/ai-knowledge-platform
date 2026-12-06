@@ -52,6 +52,24 @@ chat KB 模式
   -> sources[{document_id, version, title, snippet}]
 ```
 
+## 前端路由与权限（P3）
+
+```text
+/login                    公开
+/chat                     登录 + chat:use（知识库模式另需 document:read）
+/documents/:id            登录 + document:read，引用跳转的只读页
+/admin/documents          登录 + document:write
+/admin/users              登录 + user:write
+/admin/roles              登录 + role:write
+
+AdminLayout
+  -> 侧栏按权限动态显示：文档管理 / 用户管理 / 角色权限
+  -> 路由守卫读本地会话权限，无权限回 /chat
+  -> 接口 401 清理会话并回 /login
+```
+
+聊天页顶部用户菜单显示角色徽标；有写权限时显示“管理后台”。引用 chip 直接链到 `/documents/:id`，新标签打开，不打断当前会话。
+
 ## 数据归属
 
 - PostgreSQL `auth` schema：用户、角色、权限、文档、审计。

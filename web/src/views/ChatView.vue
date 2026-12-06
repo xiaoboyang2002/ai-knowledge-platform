@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
-import { useRouter } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 import ConversationList from '../components/ConversationList.vue'
 import MessageItem from '../components/MessageItem.vue'
 import { useChatStore } from '../stores/chat'
@@ -16,15 +16,24 @@ const draft = ref('')
 const scroller = ref<HTMLElement | null>(null)
 const sidebarOpen = ref(false)
 const showSettings = ref(false)
+const userMenuOpen = ref(false)
+const booting = ref(true)
 
 const modelLabel = computed(() => settings.value.model || 'qwen3.5:9b')
 const canUseKb = computed(() => auth.hasPermission('document:read'))
+const canAdmin = computed(() => auth.canEnterAdmin)
 const roleLabel = computed(() => auth.roleNames.join(' / ') || '未分配角色')
+const initial = computed(() => (auth.user?.username || '?').slice(0, 1).toUpperCase())
 
 onMounted(async () => {
-  await store.loadMeta()
-  await store.refreshConversations()
-  if (conversations.value.length > 0) await store.openConversation(conversations.value[0].id)
+  try {
+    await auth.refresh().catch(() => undefined)
+    await store.loadMeta()
+    await store.refreshConversations()
+    if (conversations.value.length > 0) await store.openConversation(conversations.value[0].id)
+  } finally {
+    booting.value = false
+  }
 })
 
 function scrollToBottom() {
@@ -56,6 +65,7 @@ function onEdit(id: string, content: string) {
 }
 
 function logout() {
+  userMenuOpen.value = false
   auth.logout()
   void router.push('/login')
 }
@@ -73,7 +83,11 @@ function useExample(text: string) {
 </script>
 
 <template>
-  <div class="app">
+  <div v-if="booting" class="chat-boot">
+    <span class="chat-boot-logo">◈</span>
+    <p>正在加载会话…</p>
+  </div>
+  <div v-else class="app">
     <ConversationList
       :conversations="conversations"
       :active-id="activeId"
@@ -105,10 +119,43 @@ function useExample(text: string) {
           >
             重新生成
           </button>
-          <div class="user-chip">
-            <span class="user-name">{{ auth.user?.username }}</span>
-            <span class="user-role">{{ roleLabel }}</span>
-            <button class="ghost logout" @click="logout">退出</button>
+          <div class="user-menu-wrap">
+            <div v-if="userMenuOpen" class="user-menu-backdrop" @click="userMenuOpen = false" />
+            <button
+              class="user-trigger"
+              data-testid="user-menu"
+              :aria-expanded="userMenuOpen"
+              @click="userMenuOpen = !userMenuOpen"
+            >
+              <span class="user-avatar">{{ initial }}</span>
+              <span class="user-text">
+                <b class="user-name">{{ auth.user?.username }}</b>
+                <small class="user-role">{{ roleLabel }}</small>
+              </span>
+              <span class="user-caret">⌄</span>
+            </button>
+
+            <div v-if="userMenuOpen" class="user-pop">
+              <div class="user-pop-head">
+                <span class="user-avatar">{{ initial }}</span>
+                <span>
+                  <b>{{ auth.user?.full_name || auth.user?.username }}</b>
+                  <small>{{ roleLabel }}</small>
+                </span>
+              </div>
+              <RouterLink
+                v-if="canAdmin"
+                class="user-pop-item"
+                data-testid="admin-entry"
+                to="/admin"
+                @click="userMenuOpen = false"
+              >
+                <span>▤</span> 管理后台
+              </RouterLink>
+              <button class="user-pop-item logout" @click="logout">
+                <span>↩</span> 退出登录
+              </button>
+            </div>
           </div>
         </div>
 
@@ -183,3 +230,184 @@ function useExample(text: string) {
     </main>
   </div>
 </template>
+
+<style scoped>
+.chat-boot {
+  height: 100%;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.chat-boot-logo {
+  color: var(--accent);
+  font-size: 28px;
+}
+
+.chat-boot p {
+  margin: 0;
+}
+
+.user-menu-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin-left: 2px;
+}
+
+.user-trigger {
+  position: relative;
+  z-index: 32;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 6px 4px 4px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  text-align: left;
+}
+
+.user-trigger:hover,
+.user-trigger[aria-expanded='true'] {
+  border-color: var(--border);
+  background: var(--panel-2);
+}
+
+.user-avatar {
+  width: 29px;
+  height: 29px;
+  flex: 0 0 29px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: #26324f;
+  color: #b9c8ff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.user-text {
+  max-width: 120px;
+  display: grid;
+  gap: 1px;
+}
+
+.user-text .user-name {
+  overflow: hidden;
+  max-width: 110px;
+  color: var(--text);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.user-text .user-role {
+  overflow: hidden;
+  max-width: 110px;
+  color: var(--muted);
+  font-size: 9.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.user-caret {
+  margin-left: 2px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.user-menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 29;
+}
+
+.user-pop {
+  position: absolute;
+  top: calc(100% + 9px);
+  right: 0;
+  z-index: 33;
+  width: 222px;
+  padding: 7px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.5);
+}
+
+.user-pop-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 8px 11px;
+  border-bottom: 1px solid var(--border);
+}
+
+.user-pop-head b,
+.user-pop-head small {
+  display: block;
+}
+
+.user-pop-head b {
+  max-width: 150px;
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.user-pop-head small {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.user-pop-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  padding: 8px 9px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: left;
+  text-decoration: none;
+}
+
+.user-pop-item:hover {
+  background: var(--panel-2);
+  color: var(--text);
+}
+
+.user-pop-item.logout:hover {
+  color: var(--danger);
+}
+
+.user-pop-item span {
+  width: 16px;
+  text-align: center;
+  color: var(--accent);
+}
+
+@media (max-width: 760px) {
+  .user-text {
+    display: none;
+  }
+
+  .user-caret {
+    display: none;
+  }
+
+  .user-trigger {
+    padding: 2px;
+  }
+}
+</style>

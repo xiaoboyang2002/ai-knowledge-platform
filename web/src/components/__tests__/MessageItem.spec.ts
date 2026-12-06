@@ -100,4 +100,29 @@ describe('MessageItem', () => {
     expect(wrapper.get('.badge').text()).toBe('已停止')
     expect(wrapper.get('.source-chip').text()).toContain('[1] tutorial/query.md')
   })
+
+  it('有 document_id 的引用链接到文档详情页', () => {
+    const wrapper = mount(MessageItem, {
+      props: {
+        message: msg({
+          content: '回答',
+          sources: [
+            {
+              idx: 1,
+              source: 'doc-12',
+              title: 'FastAPI 查询参数',
+              document_id: 12,
+              version: 2,
+              category: 'guide',
+            },
+          ],
+        }),
+      },
+    })
+    const link = wrapper.get('a.source-link')
+    expect(link.attributes('href')).toBe('/documents/12')
+    expect(link.attributes('target')).toBe('_blank')
+    expect(link.text()).toContain('FastAPI 查询参数')
+    expect(link.text()).toContain('#12')
+  })
 })

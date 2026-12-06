@@ -64,6 +64,9 @@ try {
   await page.waitForSelector('.user-name', { timeout: 10000 })
   check('刷新后保持登录', true)
 
+  await page.click('[data-testid="user-menu"]')
+  await page.waitForSelector('.user-pop', { timeout: 5000 })
+  check('admin 用户菜单显示管理后台入口', Boolean(await page.$('[data-testid="admin-entry"]')))
   await page.click('.logout')
   await page.waitForFunction(() => location.pathname === '/login', { timeout: 10000 })
   const cleared = await page.evaluate(() => localStorage.getItem('platform_token'))

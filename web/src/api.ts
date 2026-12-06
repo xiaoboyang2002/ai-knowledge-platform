@@ -1,4 +1,16 @@
-import type { ChatPayload, Conversation, Message, Meta } from './types'
+import type {
+  AdminUser,
+  ChatPayload,
+  Conversation,
+  DocumentItem,
+  DocumentStatus,
+  Message,
+  Meta,
+  Page,
+  Permission,
+  ReindexResult,
+  Role,
+} from './types'
 import { getToken, handleUnauthorized, type AuthUser } from './auth-session'
 
 export interface LoginResponse {
@@ -6,6 +18,10 @@ export interface LoginResponse {
   token_type: string
   expires_in: number
   user: AuthUser
+  permissions: string[]
+}
+
+export interface MeResponse extends AuthUser {
   permissions: string[]
 }
 
@@ -19,10 +35,17 @@ function authHeaders(extra?: HeadersInit): Headers {
 async function errorText(resp: Response): Promise<string> {
   const text = await resp.text().catch(() => '')
   try {
-    const data = JSON.parse(text) as { detail?: string }
-    return data.detail || text.slice(0, 200)
+    const data = JSON.parse(text) as { detail?: unknown }
+    if (typeof data.detail === 'string') return data.detail
+    if (Array.isArray(data.detail)) {
+      return data.detail
+        .map((item) => (item && typeof item === 'object' && 'msg' in item ? String(item.msg) : ''))
+        .filter(Boolean)
+        .join('；')
+    }
+    return text.slice(0, 300)
   } catch {
-    return text.slice(0, 200)
+    return text.slice(0, 300)
   }
 }
 
@@ -44,6 +67,16 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   return resp.json() as Promise<T>
 }
 
+function qs(params: Record<string, string | number | null | undefined>): string {
+  const search = new URLSearchParams()
+  for (const [key, value] of Object.entries(params)) {
+    if (value === null || value === undefined || value === '') continue
+    search.set(key, String(value))
+  }
+  const text = search.toString()
+  return text ? `?${text}` : ''
+}
+
 export async function loginRequest(username: string, password: string): Promise<LoginResponse> {
   const body = new URLSearchParams({ username, password })
   const resp = await fetch('/api/auth/login', {
@@ -58,6 +91,8 @@ export async function loginRequest(username: string, password: string): Promise<
 }
 
 export const api = {
+  me: () => request<MeResponse>('/api/auth/me'),
+
   meta: () => request<Meta>('/api/meta'),
   listConversations: () => request<Conversation[]>('/api/conversations'),
   createConversation: (body: { title?: string; use_kb?: boolean }) =>
@@ -67,6 +102,62 @@ export const api = {
   deleteConversation: (id: string) =>
     request<void>(`/api/conversations/${id}`, { method: 'DELETE' }),
   listMessages: (id: string) => request<Message[]>(`/api/conversations/${id}/messages`),
+
+  listDocuments: (params: {
+    page?: number
+    page_size?: number
+    search?: string
+    status?: DocumentStatus | ''
+    category?: string
+  }) => request<Page<DocumentItem>>(`/api/documents${qs(params)}`),
+  getDocument: (id: number) => request<DocumentItem>(`/api/documents/${id}`),
+  createDocument: (body: { title: string; content: string; category: string; status?: DocumentStatus }) =>
+    request<DocumentItem>('/api/documents', { method: 'POST', body: JSON.stringify(body) }),
+  updateDocument: (
+    id: number,
+    body: { title?: string; content?: string; category?: string; status?: DocumentStatus },
+  ) => request<DocumentItem>(`/api/documents/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  publishDocument: (id: number) =>
+    request<DocumentItem>(`/api/documents/${id}/publish`, { method: 'POST' }),
+  unpublishDocument: (id: number) =>
+    request<DocumentItem>(`/api/documents/${id}/unpublish`, { method: 'POST' }),
+  reindexDocument: (id: number) =>
+    request<DocumentItem>(`/api/documents/${id}/reindex`, { method: 'POST' }),
+  reindexAllDocuments: () =>
+    request<ReindexResult>('/api/documents/reindex', { method: 'POST' }),
+  deleteDocument: (id: number) =>
+    request<void>(`/api/documents/${id}`, { method: 'DELETE' }),
+
+  listUsers: (params: { page?: number; page_size?: number; search?: string }) =>
+    request<Page<AdminUser>>(`/api/users${qs(params)}`),
+  createUser: (body: {
+    username: string
+    email: string
+    password: string
+    full_name?: string | null
+    is_active?: boolean
+    role_names?: string[]
+  }) => request<AdminUser>('/api/users', { method: 'POST', body: JSON.stringify(body) }),
+  updateUser: (
+    id: number,
+    body: {
+      email?: string
+      password?: string
+      full_name?: string | null
+      is_active?: boolean
+      role_names?: string[]
+    },
+  ) => request<AdminUser>(`/api/users/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  deleteUser: (id: number) => request<void>(`/api/users/${id}`, { method: 'DELETE' }),
+
+  listRoles: () => request<Role[]>('/api/roles'),
+  createRole: (body: { name: string; description?: string | null; permission_codes?: string[] }) =>
+    request<Role>('/api/roles', { method: 'POST', body: JSON.stringify(body) }),
+  updateRole: (id: number, body: { description?: string | null; permission_codes?: string[] }) =>
+    request<Role>(`/api/roles/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  deleteRole: (id: number) => request<void>(`/api/roles/${id}`, { method: 'DELETE' }),
+
+  listPermissions: () => request<Permission[]>('/api/permissions'),
 }
 
 export type StreamHandlers = {

@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { loginRequest } from '../api'
+import { api, loginRequest } from '../api'
 import {
   clearSession,
   getStoredPermissions,
@@ -17,9 +17,22 @@ export const useAuthStore = defineStore('auth', () => {
 
   const isAuthenticated = computed(() => Boolean(token.value))
   const roleNames = computed(() => user.value?.roles.map((role) => role.name) ?? [])
+  const canEnterAdmin = computed(
+    () =>
+      hasPermission('document:write') || hasPermission('user:write') || hasPermission('role:write'),
+  )
 
   function hasPermission(code: string): boolean {
     return Boolean(user.value?.is_superuser) || permissions.value.includes(code)
+  }
+
+  async function refresh() {
+    if (!token.value) return
+    const data = await api.me()
+    const { permissions: nextPermissions, ...nextUser } = data
+    user.value = nextUser
+    permissions.value = nextPermissions
+    saveSession(token.value, nextUser, nextPermissions)
   }
 
   async function login(username: string, password: string) {
@@ -38,5 +51,16 @@ export const useAuthStore = defineStore('auth', () => {
     permissions.value = []
   }
 
-  return { token, user, permissions, roleNames, isAuthenticated, hasPermission, login, logout }
+  return {
+    token,
+    user,
+    permissions,
+    roleNames,
+    isAuthenticated,
+    canEnterAdmin,
+    hasPermission,
+    login,
+    refresh,
+    logout,
+  }
 })

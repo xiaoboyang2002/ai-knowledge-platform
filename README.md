@@ -2,7 +2,7 @@
 
 企业知识库智能问答平台：把 RAG 检索、AI 聊天工作台和 RBAC 治理合并成一个项目。
 
-> 当前进度：P0（总仓迁移）+ P1（统一登录与会话隔离）+ P2（文档主数据与 RAG 同步）已完成。P3 后台页面、P4 统一部署尚未开始。
+> 当前进度：P0（总仓迁移）+ P1（统一登录与会话隔离）+ P2（文档主数据与 RAG 同步）+ P3（后台页面与引用跳转）已完成。P4 统一部署尚未开始。
 
 ## 结构
 
@@ -141,6 +141,30 @@ POST /api/documents/reindex
 - 停掉 RAG 后新建已发布文档仍返回 201，`index_status=failed`；恢复 RAG 后单篇重建成功。
 - 当前测试：admin 33 passed，rag 31 passed。
 
+### P3 已实现
+
+- 前端路由拆为 `/login`、`/chat`、`/admin/*`、`/documents/:id`；后台使用嵌套的 `AdminLayout`。
+- 文档管理页：搜索、状态/分类过滤、分页、新建、编辑、发布/下架、单篇/全部重建索引、删除，并展示索引状态和错误。
+- 用户管理页：列表、搜索、新建、启停、分配角色、删除；当前登录账号禁止停用和删除。
+- 角色管理页：角色卡片、权限分组勾选、新建、编辑、删除；`admin` 角色权限只读。
+- 聊天页顶部改为用户菜单，显示角色徽标；管理员/编辑可见“管理后台”，viewer 不显示。
+- 引用来源改为链接，点击打开 `/documents/:id` 只读文档页；有 `document:write` 权限时可跳回后台编辑。
+- `/admin/*` 按 `permission` 做路由守卫；viewer 直接访问后台会回到 `/chat`，失联/过期 token 自动回登录页。
+- 后台和聊天页均做移动端适配；后台侧栏在小屏变抽屉。
+- `RAG_SYNC_TIMEOUT` 默认调整为 60 秒，避免 bge-m3 冷启动导致首次发布被误判失败；失败仍可在页面点“重建索引”恢复。
+
+### P3 验证
+
+```powershell
+cd web
+npm run build
+npm test -- --run                 # 12 passed
+node scripts/e2e-p3.mjs           # 30/30 passed
+node scripts/e2e-login.mjs        # 8/8 passed
+```
+
+真实浏览器流程覆盖：admin 登录 → 刷新保持 → 后台移动端 → 建角色/权限勾选 → 建用户/editor/启停 → 建文档/编辑/发布/下架/重发 → 聊天知识库引用 → 打开只读文档页 → 删除文档/用户 → viewer 无管理入口和路由拦截 → 失效 token 回登录页。
+
 ## 文档
 
 - `docs/architecture.md`：目标架构和请求链路
@@ -152,6 +176,5 @@ POST /api/documents/reindex
 
 - 目前仍是三个独立服务，开发期由 Vite 代理；尚未加 Nginx 总入口。
 - 生产 Nginx 的 `/api/auth`、`/api/users` 等 admin 路由随 P4 接入。
-- 后台管理页面尚未迁移到 Vue（P3）。
 - 文档同步目前是同步调用 + 状态重试，尚未升级 outbox。
 - 本机没有 Docker，Compose 将在 P4 补齐并验证。
