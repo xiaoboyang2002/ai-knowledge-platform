@@ -1,0 +1,60 @@
+name: rbac-admin
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-rbac}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-rbac}
+      POSTGRES_DB: ${POSTGRES_DB:-rbac}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-rbac} -d ${POSTGRES_DB:-rbac}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+    image: rbac-admin-api:local
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-rbac}:${POSTGRES_PASSWORD:-rbac}@postgres:5432/${POSTGRES_DB:-rbac}
+      REDIS_URL: redis://redis:6379/0
+      CACHE_ENABLED: "true"
+      JWT_SECRET: ${JWT_SECRET:-dev-secret-change-me-please-32-bytes-minimum}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-admin123}
+    ports:
+      - "8200:8200"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: ["sh", "-c", "python -m app.seed && uvicorn app.main:app --host 0.0.0.0 --port 8200"]
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8200/api/health', timeout=5)"
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+    restart: unless-stopped
+
+volumes:
+  pgdata:

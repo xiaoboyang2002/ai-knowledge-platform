@@ -1,0 +1,39 @@
+# ===== Python =====
+**/.venv/
+**/__pycache__/
+**/*.py[cod]
+**/.pytest_cache/
+**/.coverage
+**/htmlcov/
+**/.mypy_cache/
+**/.ruff_cache/
+
+# ===== Environment / secrets =====
+**/.env
+!**/.env.example
+
+# ===== Runtime data =====
+**/data/*.db
+**/data/*.sqlite3
+**/data/logs/
+**/data/chroma/
+**/data/eval/
+services/rag/data/corpus/*
+!services/rag/data/corpus/.gitkeep
+
+# ===== Frontend =====
+**/node_modules/
+**/dist/
+**/.vite/
+
+# ===== Tests / reports =====
+**/reports/*.jtl
+**/reports/*.log
+**/reports/jmeter-report/
+**/jmeter.log
+
+# ===== OS / IDE =====
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

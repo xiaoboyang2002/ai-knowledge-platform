@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.py[cod]
+.env
+data/
+.pytest_cache/
+.coverage
+htmlcov/
+reports/*.log
+reports/*.jtl
+reports/jmeter-report/
+*.db
+jmeter.log
