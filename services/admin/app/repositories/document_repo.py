@@ -41,5 +41,8 @@ class DocumentRepository:
         self.db.flush()
         return document
 
+    def list_all(self) -> list[Document]:
+        return list(self.db.scalars(select(Document).order_by(Document.id)).all())
+
     def delete(self, document: Document) -> None:
         self.db.delete(document)

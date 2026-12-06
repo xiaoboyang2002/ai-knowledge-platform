@@ -83,8 +83,12 @@ class Reranker:
             v_norm = (v - v_min) / v_span
             bm_norm = (bm / max_bm25) if max_bm25 > 0 else 0.0
             fused = 0.7 * v_norm + 0.3 * bm_norm
-            rescored.append(SearchHit(chunk_id=h.chunk_id, doc_id=h.doc_id, title=h.title,
-                                      text=h.text, score=round(fused, 6)))
+            rescored.append(SearchHit(
+                chunk_id=h.chunk_id, doc_id=h.doc_id, title=h.title,
+                text=h.text, score=round(fused, 6),
+                document_id=h.document_id, version=h.version, status=h.status,
+                category=h.category, visibility=h.visibility,
+            ))
         rescored.sort(key=lambda x: x.score, reverse=True)
         return rescored[:top_k]
 

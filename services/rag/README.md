@@ -168,6 +168,8 @@ data: {"latency_ms":4210,"mode":"rag","rerank":true,"n_sources":5,"tools":[]}
 | POST | `/ingest` | 入库指定路径或目录（`{"paths":["data/corpus"],"reset":false}`） |
 | GET | `/documents` | 已入库文档列表 |
 | DELETE | `/documents/{doc_id}` | 删除文档及其向量 |
+| PUT | `/internal/documents/{id}` | admin 文本 upsert（服务令牌；按文本重新切片） |
+| DELETE | `/internal/documents/{id}` | admin 删除文档切片（服务令牌） |
 | GET | `/sessions` / `/sessions/{id}/messages` | 会话列表 / 历史消息 |
 | POST | `/chat` | SSE 流式问答（`mode`: rag / no_rag；`rerank`；`use_agent`；`top_k`） |
 | POST | `/chat/answer` | 同 `/chat` 但返回 JSON，评测用 |
@@ -175,7 +177,7 @@ data: {"latency_ms":4210,"mode":"rag","rerank":true,"n_sources":5,"tools":[]}
 ## 6. 测试与评测
 
 ```powershell
-python -m pytest                       # 24 passed（切片器 6 / 检索链路 9 / API 4 / 会话记忆 5）
+python -m pytest                       # 31 passed（切片器 / 检索链路 / API / 会话记忆 / P2 内部文档）
 python -m pytest --cov=app             # 覆盖率 66%
 python eval/run_eval.py --limit 10     # 先跑 10 题子集（本机 9B 模型约 15 分钟）
 python eval/run_eval.py                # 全量 150 题 × 3 组（本机约 5 小时）；每 5 题落盘，挂了用 --resume 接着跑

@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
 from app.logging_conf import setup_logging
-from app.routers import chat, health, ingest
+from app.routers import chat, health, ingest, internal_documents
 
 setup_logging()
 
@@ -26,6 +26,7 @@ def create_app() -> FastAPI:
     )
     app.include_router(health.router)
     app.include_router(ingest.router)
+    app.include_router(internal_documents.router)
     app.include_router(chat.router)
     return app
 

@@ -36,6 +36,22 @@ Browser -> chat: Authorization: Bearer <jwt>
   -> rag 校验服务令牌，只做检索和生成
 ```
 
+## 文档发布链路（P2）
+
+```text
+admin 建/改文档
+  -> 先提交 documents 表（version/index_status）
+  -> published: PUT rag /internal/documents/{id}
+       -> 删旧切片 -> 按文本切片 -> bge-m3 -> Chroma
+       -> metadata: document_id/version/status=published/category
+  -> draft/unpublish/delete: DELETE rag /internal/documents/{id}
+  -> RAG 失败: index_status=failed，文档仍保存，可重建
+
+chat KB 模式
+  -> rag 检索：向量 ∪ BM25 -> 过滤 status=published -> 精排
+  -> sources[{document_id, version, title, snippet}]
+```
+
 ## 数据归属
 
 - PostgreSQL `auth` schema：用户、角色、权限、文档、审计。

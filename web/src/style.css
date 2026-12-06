@@ -787,6 +787,11 @@ button {
   white-space: nowrap;
 }
 
+.source-doc {
+  color: var(--muted);
+  font-size: 11px;
+}
+
 .typing {
   display: inline-flex;
   gap: 4px;

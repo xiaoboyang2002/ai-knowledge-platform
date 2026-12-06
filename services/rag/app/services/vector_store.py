@@ -41,6 +41,23 @@ class SearchHit:
     text: str
     score: float   # 相似度，越大越相关
     rrf: float | None = None   # 混合召回时的 RRF 融合分（仅用于候选池排序）
+    document_id: int | None = None
+    version: int | None = None
+    status: str | None = None
+    category: str | None = None
+    visibility: str | None = None
+
+
+def is_published(hit: SearchHit) -> bool:
+    """P2 默认只召回已发布文档；P2 之前的旧切片没有 status，按已发布兼容。"""
+    return hit.status in (None, "", "published")
+
+
+def _as_int(value):
+    try:
+        return int(value) if value is not None else None
+    except (TypeError, ValueError):
+        return None
 
 
 class VectorStore:
@@ -52,6 +69,7 @@ class VectorStore:
         self.collection = self.client.get_or_create_collection(
             name=COLLECTION, metadata={"hnsw:space": "cosine"}
         )
+        self.revision = 0
 
     def add(self, ids: list[str], embeddings: list[list[float]],
             documents: list[str], metadatas: list[dict]) -> None:
@@ -62,6 +80,7 @@ class VectorStore:
                 documents=documents[i:i + 256],
                 metadatas=metadatas[i:i + 256],
             )
+        self.revision += 1
 
     def query(self, embedding: list[float], n: int, where: dict | None = None) -> list[SearchHit]:
         res = self.collection.query(query_embeddings=[embedding], n_results=n, where=where)
@@ -69,9 +88,15 @@ class VectorStore:
         for cid, doc, meta, dist in zip(
             res["ids"][0], res["documents"][0], res["metadatas"][0], res["distances"][0]
         ):
+            meta = meta or {}
             hits.append(SearchHit(
                 chunk_id=cid, doc_id=meta.get("doc_id", ""), title=meta.get("title", ""),
                 text=doc or "", score=1.0 - float(dist),
+                document_id=_as_int(meta.get("document_id")),
+                version=_as_int(meta.get("version")),
+                status=meta.get("status"),
+                category=meta.get("category"),
+                visibility=meta.get("visibility"),
             ))
         return hits
 
@@ -96,9 +121,11 @@ class VectorStore:
 
     def delete_doc(self, doc_id: str) -> None:
         self.collection.delete(where={"doc_id": doc_id})
+        self.revision += 1
 
     def reset(self) -> None:
         self.client.delete_collection(COLLECTION)
         self.collection = self.client.get_or_create_collection(
             name=COLLECTION, metadata={"hnsw:space": "cosine"}
         )
+        self.revision += 1

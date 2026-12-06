@@ -37,7 +37,8 @@ def _sse(event: str, data: Any) -> str:
 def _fmt_context(hits: list[SearchHit]) -> str:
     blocks = []
     for i, h in enumerate(hits, 1):
-        blocks.append(f"[{i}] 来源: {h.doc_id} | {h.title}\n{h.text}")
+        doc_label = h.document_id if h.document_id is not None else h.doc_id
+        blocks.append(f"[{i}] 文档ID: {doc_label} | 来源: {h.doc_id} | {h.title}\n{h.text}")
     return "\n\n".join(blocks)
 
 
@@ -82,7 +83,9 @@ class QAService:
         tool_calls = self.agent.run(question, session_id) if use_agent else []
         hits = self.retriever.retrieve(question, top_k=top_k, rerank=rerank) if mode == "rag" else []
         sources = [SourceItem(idx=i, source=h.doc_id, title=h.title, score=round(h.score, 4),
-                              snippet=h.text[:160].replace("\n", " ")).model_dump()
+                              snippet=h.text[:160].replace("\n", " "),
+                              document_id=h.document_id, version=h.version,
+                              category=h.category).model_dump()
                    for i, h in enumerate(hits, 1)]
         yield _sse("sources", {"sources": sources, "tool_calls": tool_calls})
 
@@ -115,7 +118,9 @@ class QAService:
         return {
             "answer": answer,
             "sources": [SourceItem(idx=i, source=h.doc_id, title=h.title, score=round(h.score, 4),
-                                   snippet=h.text[:160].replace("\n", " ")).model_dump()
+                                   snippet=h.text[:160].replace("\n", " "),
+                                   document_id=h.document_id, version=h.version,
+                                   category=h.category).model_dump()
                         for i, h in enumerate(hits, 1)],
             "tool_calls": tool_calls,
             "latency_ms": round(latency),

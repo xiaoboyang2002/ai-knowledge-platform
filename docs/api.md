@@ -60,11 +60,29 @@ Content-Type: application/json
 - 收到 401 时清理本地会话并跳转 `/login`；未登录访问 `/chat` 由路由守卫拦截。
 - 开发期 Vite 将 `/api/auth|users|roles|permissions|documents` 代理到 `admin:8200`，其余 `/api` 代理到 `chat:8100`。
 
-## P2：文档同步（待实现）
+## P2：文档同步
+
+admin 文档写接口：
+
+```http
+POST /api/documents/{id}/publish
+POST /api/documents/{id}/unpublish
+POST /api/documents/{id}/reindex
+POST /api/documents/reindex
+Authorization: Bearer <admin-or-editor-jwt>
+```
+
+- 发布：`status=published`，同步 RAG upsert，`index_status=indexed`。
+- 下架：`status=draft`，同步 RAG delete，`index_status=not_indexed`。
+- RAG 不可用：文档仍保存，`index_status=failed`，`index_error` 记录原因；恢复后调用重建接口。
+- 文档字段新增 `version/index_status/indexed_at/index_error`。
+
+### rag 内部文档接口
 
 ```http
 PUT /internal/documents/{document_id}
 X-Service-Token: <RAG_SERVICE_TOKEN>
+Content-Type: application/json
 
 {
   "document_id": 31,
@@ -73,14 +91,32 @@ X-Service-Token: <RAG_SERVICE_TOKEN>
   "category": "guide",
   "status": "published",
   "version": 2,
-  "owner_id": 1,
-  "visibility": "authenticated"
+  "visibility": "authenticated",
+  "owner_id": 1
 }
 ```
 
 ```http
 DELETE /internal/documents/{document_id}
 X-Service-Token: <RAG_SERVICE_TOKEN>
+```
+
+写入时先删除该 `document_id` 的旧切片，再按文本重新切片；切片 metadata 包含
+`doc_id/document_id/title/ordinal/version/status/category/visibility`。
+`status` 不是 `published` 时执行删除，不写入新切片。
+
+### 检索过滤
+
+- 向量召回和 BM25 都只保留 `status=published` 的切片。
+- P2 之前的旧切片没有 `status` 字段，为兼容历史语料按已发布处理。
+- 引用来源 `sources[]` 增加 `document_id/version/category`，聊天前端显示标题和文档编号。
+
+### 文档状态
+
+```text
+index_status: not_indexed | pending | indexed | failed
+status:       draft | published
+version:      从 1 开始，标题/正文/分类修改时 +1
 ```
 
 ## 错误格式

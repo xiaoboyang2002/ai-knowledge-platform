@@ -29,6 +29,11 @@ class Settings(BaseSettings):
     jwt_audience: str = "knowledge-platform"
     access_token_expire_minutes: int = 120
 
+    # 文档发布后同步到 RAG；RAG 不可用时文档仍保存，标记 failed 可重试。
+    rag_base_url: str = "http://127.0.0.1:8000"
+    rag_service_token: str = "dev-rag-service-token-change-me"
+    rag_sync_timeout: float = 20.0
+
     cors_origins: list[str] = [
         "http://localhost:5173",
         "http://127.0.0.1:5173",

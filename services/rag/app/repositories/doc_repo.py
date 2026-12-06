@@ -15,6 +15,11 @@ CREATE TABLE IF NOT EXISTS documents (
     n_chunks   INTEGER NOT NULL DEFAULT 0,
     chars      INTEGER NOT NULL DEFAULT 0,
     sha1       TEXT,
+    document_id INTEGER,
+    version    INTEGER NOT NULL DEFAULT 1,
+    status     TEXT NOT NULL DEFAULT 'published',
+    category   TEXT,
+    visibility TEXT NOT NULL DEFAULT 'authenticated',
     ingested_at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS sessions (
@@ -33,6 +38,23 @@ CREATE INDEX IF NOT EXISTS idx_messages_session ON messages(session_id, id);
 """
 
 
+def _ensure_document_columns(con: sqlite3.Connection) -> None:
+    """兼容 P2 之前的 kb.sqlite3：CREATE TABLE IF NOT EXISTS 不会补列。"""
+    columns = {row["name"] for row in con.execute("PRAGMA table_info(documents)")}
+    additions = {
+        "document_id": "ALTER TABLE documents ADD COLUMN document_id INTEGER",
+        "version": "ALTER TABLE documents ADD COLUMN version INTEGER NOT NULL DEFAULT 1",
+        "status": "ALTER TABLE documents ADD COLUMN status TEXT NOT NULL DEFAULT 'published'",
+        "category": "ALTER TABLE documents ADD COLUMN category TEXT",
+        "visibility": (
+            "ALTER TABLE documents ADD COLUMN visibility TEXT NOT NULL DEFAULT 'authenticated'"
+        ),
+    }
+    for name, ddl in additions.items():
+        if name not in columns:
+            con.execute(ddl)
+
+
 class DocRepo:
     def __init__(self, path: str | None = None):
         self.path = str(path or settings.sqlite_file)
@@ -44,6 +66,7 @@ class DocRepo:
         con.row_factory = sqlite3.Row
         try:
             con.executescript(SCHEMA)
+            _ensure_document_columns(con)
             yield con
             con.commit()
         finally:
@@ -51,15 +74,24 @@ class DocRepo:
 
     # ---------- documents ----------
     def upsert_document(self, doc_id: str, title: str, source: str, n_chunks: int,
-                        chars: int, sha1: str) -> None:
+                        chars: int, sha1: str | None, *,
+                        document_id: int | None = None, version: int = 1,
+                        status: str = "published", category: str | None = None,
+                        visibility: str = "authenticated") -> None:
         with self.conn() as con:
             con.execute(
-                """INSERT INTO documents(doc_id,title,source,n_chunks,chars,sha1,ingested_at)
-                   VALUES(?,?,?,?,?,?,?)
-                   ON CONFLICT(doc_id) DO UPDATE SET title=excluded.title, source=excluded.source,
-                     n_chunks=excluded.n_chunks, chars=excluded.chars, sha1=excluded.sha1,
-                     ingested_at=excluded.ingested_at""",
-                (doc_id, title, source, n_chunks, chars, sha1, datetime.now().isoformat(timespec="seconds")),
+                """INSERT INTO documents(
+                       doc_id,title,source,n_chunks,chars,sha1,document_id,version,
+                       status,category,visibility,ingested_at)
+                   VALUES(?,?,?,?,?,?,?,?,?,?,?,?)
+                   ON CONFLICT(doc_id) DO UPDATE SET title=excluded.title,
+                     source=excluded.source, n_chunks=excluded.n_chunks,
+                     chars=excluded.chars, sha1=excluded.sha1,
+                     document_id=excluded.document_id, version=excluded.version,
+                     status=excluded.status, category=excluded.category,
+                     visibility=excluded.visibility, ingested_at=excluded.ingested_at""",
+                (doc_id, title, source, n_chunks, chars, sha1, document_id, version,
+                 status, category, visibility, datetime.now().isoformat(timespec="seconds")),
             )
 
     def delete_document(self, doc_id: str) -> None:

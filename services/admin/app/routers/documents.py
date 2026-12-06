@@ -2,15 +2,16 @@ from __future__ import annotations
 
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.db import get_db
 from app.dependencies import require_permission
 from app.models import User
-from app.schemas import DocumentCreate, DocumentOut, DocumentUpdate, Page
+from app.schemas import DocumentCreate, DocumentOut, DocumentUpdate, Page, ReindexResult
 from app.services.document_service import DocumentService
+from app.services.rag_sync import RagSyncError
 
 router = APIRouter(prefix="/api/documents", tags=["documents"])
 
@@ -37,6 +38,14 @@ def create_document(
     return DocumentService(db).create(payload, current_user)
 
 
+@router.post("/reindex", response_model=ReindexResult, summary="重建全部文档索引")
+def reindex_all(
+    _: User = Depends(require_permission("document:write")),
+    db: Session = Depends(get_db),
+):
+    return DocumentService(db).reindex_all()
+
+
 @router.get("/{document_id}", response_model=DocumentOut, summary="文档详情")
 def get_document(
     document_id: int,
@@ -58,6 +67,38 @@ def update_document(
     return service.update(document, payload)
 
 
+@router.post("/{document_id}/publish", response_model=DocumentOut, summary="发布文档")
+def publish_document(
+    document_id: int,
+    _: User = Depends(require_permission("document:write")),
+    db: Session = Depends(get_db),
+):
+    service = DocumentService(db)
+    return service.publish(service.get_model_or_404(document_id))
+
+
+@router.post("/{document_id}/unpublish", response_model=DocumentOut, summary="下架文档")
+def unpublish_document(
+    document_id: int,
+    _: User = Depends(require_permission("document:write")),
+    db: Session = Depends(get_db),
+):
+    service = DocumentService(db)
+    return service.unpublish(service.get_model_or_404(document_id))
+
+
+@router.post("/{document_id}/reindex", response_model=DocumentOut, summary="重建单篇索引")
+def reindex_document(
+    document_id: int,
+    _: User = Depends(require_permission("document:write")),
+    db: Session = Depends(get_db),
+):
+    service = DocumentService(db)
+    document = service.get_model_or_404(document_id)
+    service.reindex(document)
+    return service.get_out_or_404(document_id)
+
+
 @router.delete("/{document_id}", status_code=status.HTTP_204_NO_CONTENT, summary="删除文档")
 def delete_document(
     document_id: int,
@@ -66,5 +107,8 @@ def delete_document(
 ):
     service = DocumentService(db)
     document = service.get_model_or_404(document_id)
-    service.delete(document)
+    try:
+        service.delete(document)
+    except RagSyncError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     return Response(status_code=status.HTTP_204_NO_CONTENT)

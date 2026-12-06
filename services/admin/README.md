@@ -50,6 +50,7 @@ flowchart LR
 - 用户管理：分页、搜索、创建、更新、停用、删除、分配角色。
 - 角色管理：创建 / 更新权限 / 删除；`admin` 角色受保护，仍关联用户的角色不可删。
 - 文档管理：创建、详情、分页、标题/正文搜索、分类与状态过滤、更新、删除。
+- 文档发布：`version/index_status/indexed_at/index_error`，发布/下架/重建索引同步到 RAG；RAG 不可用时标记 failed 可重试。
 - Redis 缓存：文档列表与详情缓存，写操作按 `documents:` 前缀失效。
 - 统一异常处理：400 / 401 / 403 / 404 / 409 返回结构化 `detail`。
 - 健康检查：数据库连通性、缓存后端、版本号。
@@ -138,6 +139,10 @@ uvicorn app.main:app --reload --port 8200
 | GET | `/api/documents` | `document:read` | 分页、搜索、分类/状态过滤 |
 | POST | `/api/documents` | `document:write` | 新建文档 |
 | GET/PATCH/DELETE | `/api/documents/{id}` | `document:read` / `document:write` | 详情/更新/删除 |
+| POST | `/api/documents/{id}/publish` | `document:write` | 发布并同步 RAG |
+| POST | `/api/documents/{id}/unpublish` | `document:write` | 下架并删除 RAG 切片 |
+| POST | `/api/documents/{id}/reindex` | `document:write` | 单篇重建索引 |
+| POST | `/api/documents/reindex` | `document:write` | 全部重建索引 |
 | GET | `/api/health` | 公开 | DB / 缓存健康检查 |
 | GET | `/api/meta` | 公开 | 版本与文档地址 |
 
@@ -162,7 +167,7 @@ python -m pytest --cov=app --cov-report=term-missing
 
 | 项目 | 结果 |
 |---|---|
-| pytest | **26 passed** |
+| pytest | **33 passed** |
 | 覆盖率 | **85%** |
 | 覆盖范围 | 登录/失败登录、JWT 校验、用户 CRUD、角色权限、403 越权、文档 CRUD、分页搜索、过滤、404/409、健康检查、权限创建 |
 
@@ -270,6 +275,6 @@ python scripts/eval_projects.py
 | D5 | 文档 CRUD、分页搜索过滤 | 文档接口 |
 | D6 | Redis 缓存、失效、内存降级 | 缓存链路 |
 | D7 | 种子数据、Swagger、异常处理 | 可演示数据 |
-| D8 | pytest 覆盖率、边界用例 | 26 passed / 85% |
+| D8 | pytest 覆盖率、边界用例 | 33 passed（P2 后） |
 | D9 | Dockerfile、Compose、JMeter | 部署与压测脚本 |
 | D10 | 三项目评测脚本、README、收尾 | 交付仓库 |

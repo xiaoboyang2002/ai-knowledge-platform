@@ -4,6 +4,9 @@ export interface Source {
   title?: string
   score?: number
   snippet?: string
+  document_id?: number | null
+  version?: number | null
+  category?: string | null
 }
 
 export interface Message {

@@ -22,6 +22,11 @@ class DocumentOut(BaseModel):
     n_chunks: int
     chars: int
     ingested_at: str
+    document_id: int | None = None
+    version: int = 1
+    status: str = "published"
+    category: str | None = None
+    visibility: str = "authenticated"
 
 
 class IngestResponse(BaseModel):
@@ -29,6 +34,25 @@ class IngestResponse(BaseModel):
     chunks: int
     seconds: float
     docs: list[DocumentOut]
+
+
+class InternalDocumentUpsert(BaseModel):
+    document_id: int
+    title: str = Field(min_length=1, max_length=200)
+    content: str = Field(min_length=1)
+    category: str = Field(default="general", max_length=50)
+    status: Literal["draft", "published"] = "published"
+    version: int = Field(default=1, ge=1)
+    visibility: str = Field(default="authenticated", max_length=30)
+    owner_id: int | None = None
+
+
+class InternalDocumentResult(BaseModel):
+    document_id: int
+    doc_id: str
+    chunks: int = 0
+    status: str = "deleted"
+    deleted: bool = False
 
 
 class StatsOut(BaseModel):
@@ -56,6 +80,9 @@ class SourceItem(BaseModel):
     title: str
     score: float
     snippet: str
+    document_id: int | None = None
+    version: int | None = None
+    category: str | None = None
 
 
 class ChatAnswer(BaseModel):

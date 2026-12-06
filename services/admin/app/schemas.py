@@ -98,6 +98,10 @@ class DocumentOut(BaseModel):
     content: str
     category: str
     status: Literal["draft", "published"]
+    version: int
+    index_status: Literal["not_indexed", "pending", "indexed", "failed"]
+    indexed_at: datetime | None = None
+    index_error: str | None = None
     owner_id: int | None = None
     created_at: datetime
     updated_at: datetime
@@ -115,6 +119,13 @@ class DocumentUpdate(BaseModel):
     content: str | None = Field(default=None, min_length=1)
     category: str | None = Field(default=None, min_length=1, max_length=50)
     status: Literal["draft", "published"] | None = None
+
+
+class ReindexResult(BaseModel):
+    total: int
+    indexed: int
+    removed: int
+    failed: int
 
 
 class TokenOut(BaseModel):

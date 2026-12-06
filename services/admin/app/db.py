@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections.abc import Generator
 from pathlib import Path
 
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.config import settings
@@ -56,3 +56,22 @@ def init_db() -> None:
     from app import models  # noqa: F401
 
     Base.metadata.create_all(bind=engine)
+    # 兼容 P2 之前的本地 SQLite 库：create_all 不会给旧 documents 表补列。
+    if settings.database_url.startswith("sqlite"):
+        columns = {column["name"] for column in inspect(engine).get_columns("documents")}
+        additions = {
+            "version": "ALTER TABLE documents ADD COLUMN version INTEGER NOT NULL DEFAULT 1",
+            "index_status": (
+                "ALTER TABLE documents ADD COLUMN index_status VARCHAR(20) "
+                "NOT NULL DEFAULT 'not_indexed'"
+            ),
+            "indexed_at": "ALTER TABLE documents ADD COLUMN indexed_at DATETIME",
+            "index_error": "ALTER TABLE documents ADD COLUMN index_error TEXT",
+        }
+        with engine.begin() as connection:
+            for name, ddl in additions.items():
+                if name not in columns:
+                    connection.execute(text(ddl))
+            connection.execute(
+                text("CREATE INDEX IF NOT EXISTS ix_documents_index_status ON documents (index_status)")
+            )

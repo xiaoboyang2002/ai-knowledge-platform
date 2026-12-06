@@ -2,7 +2,7 @@
 
 企业知识库智能问答平台：把 RAG 检索、AI 聊天工作台和 RBAC 治理合并成一个项目。
 
-> 当前进度：P0（总仓迁移）+ P1（统一登录与会话隔离）已完成并联调。P2 文档同步、P3 后台页面、P4 统一部署尚未开始。
+> 当前进度：P0（总仓迁移）+ P1（统一登录与会话隔离）+ P2（文档主数据与 RAG 同步）已完成。P3 后台页面、P4 统一部署尚未开始。
 
 ## 结构
 
@@ -109,6 +109,38 @@ node scripts/e2e-login.mjs                 # 6/6 passed
 `JWT_SECRET`，`services/chat/.env` 与 `services/rag/.env` 必须使用同一个
 `RAG_SERVICE_TOKEN`。
 
+### P2 已实现
+
+- `admin` 文档增加 `version/index_status/indexed_at/index_error`；旧 SQLite 启动时自动补列。
+- 新增发布、下架、单篇重建、全部重建接口；写操作提交数据库后再同步 RAG，RAG 不可用时文档仍保存并标记 `failed`。
+- `rag` 新增 `PUT/DELETE /internal/documents/{id}`，按文本切片入库，不再依赖文件路径。
+- 切片 metadata 带 `document_id/version/status/category/visibility`；向量召回和 BM25 默认过滤 `status=published`。
+- 引用来源新增 `document_id/version/category`，聊天前端显示文档标题和编号。
+- 种子文档共 30 篇，其中 20 篇已发布、10 篇草稿；执行 `python -m app.reindex` 重建已发布文档索引。
+
+```powershell
+# 先启动 rag，再在 admin 目录执行
+cd services/admin
+python -m app.reindex
+```
+
+`admin` 文档写接口：
+
+```text
+POST /api/documents/{id}/publish
+POST /api/documents/{id}/unpublish
+POST /api/documents/{id}/reindex
+POST /api/documents/reindex
+```
+
+### P2 验证
+
+- 草稿新建后检索不到；发布后可检索，引用带 `document_id`。
+- 修改已发布文档，版本从 1 递增到 2，旧切片被替换，新内容可命中。
+- 下架/删除后同一文档不再被召回。
+- 停掉 RAG 后新建已发布文档仍返回 201，`index_status=failed`；恢复 RAG 后单篇重建成功。
+- 当前测试：admin 33 passed，rag 31 passed。
+
 ## 文档
 
 - `docs/architecture.md`：目标架构和请求链路
@@ -120,6 +152,6 @@ node scripts/e2e-login.mjs                 # 6/6 passed
 
 - 目前仍是三个独立服务，开发期由 Vite 代理；尚未加 Nginx 总入口。
 - 生产 Nginx 的 `/api/auth`、`/api/users` 等 admin 路由随 P4 接入。
-- 文档主数据尚未同步到 RAG 索引（P2）。
 - 后台管理页面尚未迁移到 Vue（P3）。
+- 文档同步目前是同步调用 + 状态重试，尚未升级 outbox。
 - 本机没有 Docker，Compose 将在 P4 补齐并验证。

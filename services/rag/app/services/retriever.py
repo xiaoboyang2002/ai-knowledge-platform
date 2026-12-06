@@ -13,7 +13,7 @@ from app.services.bm25_index import BM25Index
 from app.services.embedder import Embedder
 from app.services.query_expander import expand_query
 from app.services.reranker import Reranker
-from app.services.vector_store import SearchHit, VectorStore
+from app.services.vector_store import SearchHit, VectorStore, is_published
 
 log = get_logger(__name__)
 
@@ -43,7 +43,9 @@ class Retriever:
         q_emb = q_emb or self.embedder.embed_one(query)
         where = {"doc_id": doc_id} if doc_id else None
         pool = max(settings.recall_k, top_k)
-        hits = [h for h in self.store.query(q_emb, n=pool, where=where) if h.doc_id]
+        # 多取一倍后再按发布状态过滤，避免草稿/旧切片挤掉可引用的片段
+        hits = [h for h in self.store.query(q_emb, n=max(pool * 2, 20), where=where)
+                if h.doc_id and is_published(h)]
 
         if hybrid:
             if not rerank or self.reranker.mode == "none":
@@ -60,7 +62,8 @@ class Retriever:
     # ---------- 混合召回：向量 ∪ BM25，RRF 融合 ----------
     def _fuse(self, q_emb: list[float], vec_hits: list[SearchHit], lex_query: str,
               pool: int, doc_id: str | None) -> list[SearchHit]:
-        bm_hits = self.bm25.search(lex_query, k=pool, doc_id=doc_id)
+        bm_hits = [h for h in self.bm25.search(lex_query, k=pool, doc_id=doc_id)
+                   if is_published(h)]
         ranks: dict[str, float] = {}
         keep: dict[str, SearchHit] = {}
         for lst in (vec_hits, bm_hits):
@@ -75,7 +78,11 @@ class Retriever:
         fused: list[SearchHit] = []
         for cid, h in keep.items():
             v = next((x.score for x in vec_hits if x.chunk_id == cid), v_scores.get(cid, 0.0))
-            fused.append(SearchHit(chunk_id=cid, doc_id=h.doc_id, title=h.title, text=h.text,
-                                   score=round(v, 6), rrf=round(ranks[cid], 6)))
+            fused.append(SearchHit(
+                chunk_id=cid, doc_id=h.doc_id, title=h.title, text=h.text,
+                score=round(v, 6), rrf=round(ranks[cid], 6),
+                document_id=h.document_id, version=h.version, status=h.status,
+                category=h.category, visibility=h.visibility,
+            ))
         fused.sort(key=lambda h: h.rrf, reverse=True)   # type: ignore[attr-defined]
         return fused[:pool]

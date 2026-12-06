@@ -111,7 +111,8 @@ async function copyAnswer() {
             class="source-chip"
             :title="s.snippet || s.source"
           >
-            [{{ s.idx ?? i + 1 }}] {{ s.source }}
+            [{{ s.idx ?? i + 1 }}] {{ s.title || s.source }}
+            <span v-if="s.document_id != null" class="source-doc">#{{ s.document_id }}</span>
           </span>
         </div>
       </div>

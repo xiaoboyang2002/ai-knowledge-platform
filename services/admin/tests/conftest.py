@@ -19,6 +19,23 @@ from app.db import Base, get_db
 from app.main import app
 from app.models import Permission, Role, User
 from app.security import hash_password
+from app.services.rag_sync import RagSyncError
+
+
+class FakeRagSync:
+    def __init__(self):
+        self.calls: list[tuple] = []
+        self.fail = False
+
+    def upsert(self, document):
+        if self.fail:
+            raise RagSyncError("RAG 不可用（测试）")
+        self.calls.append(("upsert", document.id, document.version, document.status))
+
+    def delete(self, document_id: int):
+        if self.fail:
+            raise RagSyncError("RAG 不可用（测试）")
+        self.calls.append(("delete", document_id))
 
 engine = create_engine(
     "sqlite://",
@@ -40,6 +57,15 @@ def clean_state():
     Base.metadata.create_all(engine)
     cache.clear()
     yield
+
+
+@pytest.fixture(autouse=True)
+def rag_sync(monkeypatch):
+    fake = FakeRagSync()
+    monkeypatch.setattr(
+        "app.services.document_service.RagSyncClient", lambda: fake
+    )
+    return fake
 
 
 @pytest.fixture

@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.config import settings
+from app.cache import cache
 from app.db import init_db
 from app.errors import AppError
 from app.routers import auth, documents, health, permissions, roles, users
@@ -16,6 +17,8 @@ from app.schemas import MetaOut
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     init_db()
+    # 老版本的文档缓存没有 P2 字段，启动时清一次，避免响应校验失败。
+    cache.delete_prefix("documents:")
     yield
 
 
