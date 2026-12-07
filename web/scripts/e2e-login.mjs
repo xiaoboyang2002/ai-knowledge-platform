@@ -1,5 +1,5 @@
 /**
- * P1 登录与路由冒烟测试（真实 Edge + admin/chat 后端）。
+ * 登录与路由冒烟测试（真实 Edge + admin/chat 后端）。
  * 覆盖：未登录跳登录页 → admin 登录 → 进入聊天 → 刷新保持登录 → 退出回登录页。
  * 用法：node scripts/e2e-login.mjs
  */

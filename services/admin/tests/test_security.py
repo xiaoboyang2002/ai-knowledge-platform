@@ -1,4 +1,4 @@
-"""P5 安全回归：JWT 校验与端点权限矩阵。"""
+"""安全回归：JWT 校验与端点权限矩阵。"""
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone

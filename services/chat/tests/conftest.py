@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 # 必须在导入 app 之前设置，settings 在模块导入时实例化
 os.environ["DATABASE_URL"] = f"sqlite:///{tempfile.mkdtemp(prefix='ai-chat-test-')}/test.db"
 os.environ["JWT_SECRET"] = "test-secret-0123456789-0123456789-abcdef"
-os.environ["JWT_ISSUER"] = "rbac-admin"
+os.environ["JWT_ISSUER"] = "ai-knowledge-platform"
 os.environ["JWT_AUDIENCE"] = "knowledge-platform"
 os.environ["RAG_SERVICE_TOKEN"] = "test-rag-token"
 
@@ -40,7 +40,7 @@ def make_token(
             "document:read", "document:write",
         ],
         "is_superuser": is_superuser,
-        "iss": "rbac-admin",
+        "iss": "ai-knowledge-platform",
         "aud": "knowledge-platform",
         "iat": now,
         "exp": now + timedelta(hours=1),

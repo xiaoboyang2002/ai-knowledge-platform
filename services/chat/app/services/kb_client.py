@@ -1,4 +1,4 @@
-"""知识库模式客户端：转发项目一（rag-agent-kb）的 /chat SSE 接口。"""
+"""知识库模式客户端：转发 RAG 服务的 /chat SSE 接口。"""
 from __future__ import annotations
 
 import json
@@ -14,7 +14,7 @@ class KBError(RuntimeError):
 
 
 class KBClient:
-    """把项目一的 SSE 事件翻译成 (kind, payload)：token / sources / done。"""
+    """把 RAG 的 SSE 事件翻译成 (kind, payload)：token / sources / done。"""
 
     def __init__(self, base_url: str | None = None):
         self.base_url = (base_url or settings.kb_base_url).rstrip("/")
@@ -68,7 +68,7 @@ class KBClient:
                         raise KBError(str(data))
 
     async def ping(self, timeout: float = 6.0) -> bool:
-        # 项目一 /health 会顺带 count 向量库，实测约 2 s，超时给太紧会误报不可用
+        # RAG /health 会顺带 count 向量库，实测约 2 s，超时给太紧会误报不可用
         try:
             async with httpx.AsyncClient(timeout=timeout) as client:
                 r = await client.get(

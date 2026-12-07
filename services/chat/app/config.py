@@ -21,7 +21,7 @@ class Settings(BaseSettings):
     # ---- 统一认证（与 admin 相同）----
     jwt_secret: str = "dev-secret-change-me-please-32-bytes-minimum"
     jwt_algorithm: str = "HS256"
-    jwt_issuer: str = "rbac-admin"
+    jwt_issuer: str = "ai-knowledge-platform"
     jwt_audience: str = "knowledge-platform"
 
     # ---- LLM（本地 Ollama）----
@@ -32,7 +32,7 @@ class Settings(BaseSettings):
     llm_think: bool = False          # qwen3.x 默认思考模式会把 token 预算耗在 thinking 上
     request_timeout: float = 300.0
 
-    # ---- 知识库模式：转发项目一 /chat ----
+    # ---- 知识库模式：转发 RAG /chat ----
     kb_base_url: str = "http://127.0.0.1:8000"
     kb_rerank: bool = True
     kb_timeout: float = 300.0

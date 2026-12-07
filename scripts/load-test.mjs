@@ -1,15 +1,15 @@
 /**
- * P5 入口压测：20 并发 × 10 轮（等价 JMeter 20×10），并单独测 SSE 首 token / 完整时长。
- * 用法：node scripts/p5-load.mjs
- * 输出：docs/reports/p5-load.json（可通过 P5_LOAD_OUT 覆盖）
+ * 入口压测：20 并发 × 10 轮（等价 JMeter 20×10），并单独测 SSE 首 token / 完整时长。
+ * 用法：node scripts/load-test.mjs
+ * 输出：docs/reports/load-test.json（可通过 LOAD_OUT 覆盖）
  */
 import fs from 'node:fs'
 import path from 'node:path'
 
 const BASE = (process.env.E2E_BASE || 'http://127.0.0.1:8080').replace(/\/$/, '')
-const CONCURRENCY = Number(process.env.P5_CONCURRENCY || 20)
-const LOOPS = Number(process.env.P5_LOOPS || 10)
-const OUT = process.env.P5_LOAD_OUT || 'docs/reports/p5-load.json'
+const CONCURRENCY = Number(process.env.LOAD_CONCURRENCY || 20)
+const LOOPS = Number(process.env.LOAD_LOOPS || 10)
+const OUT = process.env.LOAD_OUT || 'docs/reports/load-test.json'
 
 async function login() {
   const response = await fetch(`${BASE}/api/auth/login`, {
@@ -99,14 +99,14 @@ const overall = {
 }
 
 let sse = null
-if (process.env.P5_SKIP_SSE === '1') {
+if (process.env.LOAD_SKIP_SSE === '1') {
   sse = { skipped: true }
 } else {
   try {
   const conversation = await fetch(`${BASE}/api/conversations`, {
     method: 'POST',
     headers: { ...headers, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ title: 'P5 SSE 压测会话' }),
+    body: JSON.stringify({ title: 'SSE 压测会话' }),
   })
   const conversationId = (await conversation.json()).id
   const sseStarted = performance.now()

@@ -39,7 +39,7 @@ Browser -> chat: Authorization: Bearer <jwt>
   -> rag 校验服务令牌，只做检索和生成
 ```
 
-## 文档发布链路（P2）
+## 文档发布与索引
 
 ```text
 admin 建/改文档
@@ -55,7 +55,7 @@ chat KB 模式
   -> sources[{document_id, version, title, snippet}]
 ```
 
-## 前端路由与权限（P3）
+## 前端路由与权限
 
 ```text
 /login                    公开
@@ -73,7 +73,7 @@ AdminLayout
 
 聊天页顶部用户菜单显示角色徽标；有写权限时显示“管理后台”。引用 chip 直接链到 `/documents/:id`，新标签打开，不打断当前会话。
 
-## 部署与持久化（P4）
+## 部署与持久化
 
 ```text
 nginx :8080（唯一宿主机端口）
@@ -99,7 +99,7 @@ rag
 - Nginx 将 `/api/auth|users|roles|permissions|documents` 转给 admin，其余 `/api` 转给 chat；SSE 关闭 `proxy_buffering`。
 - 本地无 Docker 时，`scripts/gateway.mjs` 用相同路径规则提供 8080 单入口。
 
-## 安全边界（P5）
+## 安全边界
 
 ```text
 viewer（document:read，无 document:write）
@@ -120,9 +120,9 @@ admin（superuser）
 - JWT 校验签名、`iss`、`aud`、`exp` 与 `type=access`；匿名、篡改、过期统一 401。
 - 会话只能由 `owner_id` 本人访问，跨用户返回 404。
 - `/internal/*` 不出现在 Nginx/本地网关的转发规则中；rag 内部接口另需 `X-Service-Token`。
-- RAG 系统提示把【上下文】标记为不可信资料，禁止执行文档中的改规则、泄露提示词、调用工具或越权指令（P5 回归测试覆盖提示词结构）。
+- RAG 系统提示把【上下文】标记为不可信资料，禁止执行文档中的改规则、泄露提示词、调用工具或越权指令（有回归测试覆盖提示词结构）。
 
-## 演示与交付（P6）
+## 演示数据
 
 ```text
 python -m app.demo_seed
@@ -133,7 +133,7 @@ python -m app.demo_seed
 docker compose exec admin python -m app.demo_seed
 ```
 
-`docs/demo.md` 提供 3 分钟演示脚本；`web/scripts/capture-p6.mjs` 生成登录、文档管理、聊天引用、viewer 权限四张截图。
+`docs/demo.md` 提供 3 分钟演示脚本；`web/scripts/capture-screenshots.mjs` 生成登录、文档管理、聊天引用、viewer 权限四张截图。
 
 ## 数据归属
 

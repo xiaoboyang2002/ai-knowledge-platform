@@ -28,7 +28,7 @@ def resolve_chroma_path(path: Path) -> str:
         rel = s
     if rel.isascii():
         return rel
-    fallback = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "rag-agent-kb" / "chroma"
+    fallback = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "ai-knowledge-platform" / "chroma"
     log.warning("Chroma 路径 %s 含非 ASCII 字符且无法转为相对路径，改用 %s", s, fallback)
     return str(fallback)
 
@@ -49,7 +49,7 @@ class SearchHit:
 
 
 def is_published(hit: SearchHit) -> bool:
-    """P2 默认只召回已发布文档；P2 之前的旧切片没有 status，按已发布兼容。"""
+    """默认只召回已发布文档；旧切片没有 status，按已发布兼容。"""
     return hit.status in (None, "", "published")
 
 

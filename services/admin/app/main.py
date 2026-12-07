@@ -17,7 +17,7 @@ from app.schemas import MetaOut
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     init_db()
-    # 老版本的文档缓存没有 P2 字段，启动时清一次，避免响应校验失败。
+    # 旧版本文档缓存没有索引字段，启动时清一次，避免响应校验失败。
     cache.delete_prefix("documents:")
     yield
 
@@ -25,7 +25,7 @@ async def lifespan(_: FastAPI):
 app = FastAPI(
     title=settings.app_name,
     version=settings.version,
-    description="FastAPI + RBAC 后端业务系统：用户/角色/权限、文档管理、Redis 缓存。",
+    description="企业知识库平台管理服务：用户/角色/权限、文档管理、Redis 缓存。",
     lifespan=lifespan,
 )
 

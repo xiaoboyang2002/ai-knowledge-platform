@@ -1,4 +1,4 @@
-"""P5 安全：知识库文档内容不能被当作系统指令。"""
+"""安全：知识库文档内容不能被当作系统指令。"""
 from __future__ import annotations
 
 from app.services.qa_service import QAService

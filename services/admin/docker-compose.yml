@@ -1,16 +1,16 @@
-name: rbac-admin
+name: ai-knowledge-platform-admin
 
 services:
   postgres:
     image: postgres:16-alpine
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-rbac}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-rbac}
-      POSTGRES_DB: ${POSTGRES_DB:-rbac}
+      POSTGRES_USER: ${POSTGRES_USER:-platform_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-platform_admin}
+      POSTGRES_DB: ${POSTGRES_DB:-platform_admin}
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-rbac} -d ${POSTGRES_DB:-rbac}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-platform_admin} -d ${POSTGRES_DB:-platform_admin}"]
       interval: 5s
       timeout: 3s
       retries: 20
@@ -29,9 +29,9 @@ services:
   api:
     build:
       context: .
-    image: rbac-admin-api:local
+    image: ai-knowledge-platform-admin:local
     environment:
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-rbac}:${POSTGRES_PASSWORD:-rbac}@postgres:5432/${POSTGRES_DB:-rbac}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-platform_admin}:${POSTGRES_PASSWORD:-platform_admin}@postgres:5432/${POSTGRES_DB:-platform_admin}
       REDIS_URL: redis://redis:6379/0
       CACHE_ENABLED: "true"
       JWT_SECRET: ${JWT_SECRET:-dev-secret-change-me-please-32-bytes-minimum}

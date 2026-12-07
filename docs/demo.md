@@ -87,7 +87,7 @@ Invoke-RestMethod http://127.0.0.1:8000/health
 ```powershell
 cd web
 npm run build
-node scripts/capture-p6.mjs
+node scripts/capture-screenshots.mjs
 ```
 
 ## 故障排查
@@ -102,7 +102,7 @@ node scripts/capture-p6.mjs
 
 ## 边界说明
 
-- Docker Compose 需要 Docker Engine；本项目开发机未安装 Docker，容器级 `up` 尚未实跑。
+- Compose 需要 Docker Engine；仓库同时提供本地进程启动方式，二者任选其一。
 - Ollama 留在宿主机，不打进镜像；首次加载模型会较慢。
 - 文档同步是同步调用 + 状态重试，不是 outbox；RAG 不可用时文档仍保存为 `failed`。
 - 当前只做接口级 RBAC，不做行级 ACL；viewer 可以读取所有已发布文档。

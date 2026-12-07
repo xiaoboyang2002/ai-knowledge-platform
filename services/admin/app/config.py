@@ -14,7 +14,7 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    app_name: str = "RBAC Admin API"
+    app_name: str = "AI Knowledge Platform Admin API"
     env: str = "dev"
     version: str = "1.0.0"
 
@@ -25,7 +25,7 @@ class Settings(BaseSettings):
 
     jwt_secret: str = "dev-secret-change-me-please-32-bytes-minimum"
     jwt_algorithm: str = "HS256"
-    jwt_issuer: str = "rbac-admin"
+    jwt_issuer: str = "ai-knowledge-platform"
     jwt_audience: str = "knowledge-platform"
     access_token_expire_minutes: int = 120
 

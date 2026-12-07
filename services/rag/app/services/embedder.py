@@ -24,7 +24,7 @@ def _random_unit(dim: int, seed: str) -> list[float]:
 class Embedder:
     """带查询向量缓存的 Embedder。
 
-    缓存主要给评测/批量场景用：本机 6GB 显存里 qwen 与 bge-m3 不能稳定共存，
+    缓存主要给评测/批量场景用：显存有限时 qwen 与 bge-m3 不能稳定共存，
     如果每题都现场算 query 向量，Ollama 会反复卸载/重载两个模型（单题从 40s 掉到 85s）。
     先把题目向量预热进缓存，生成阶段就不会再触发 bge-m3 加载。
     """

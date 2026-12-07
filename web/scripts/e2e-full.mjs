@@ -1,20 +1,20 @@
 /**
- * P3 浏览器端到端测试（真实 Edge + admin/chat/rag + Vite）。
+ * 浏览器端到端测试（真实 Edge + admin/chat/rag + Vite）。
  * 覆盖：后台入口 → 角色/用户/文档管理 → 发布 → 聊天引用跳转 → viewer 权限 → 移动端 → 401。
- * 用法：cd web && node scripts/e2e-p3.mjs
+ * 用法：cd web && node scripts/e2e-full.mjs
  */
 import puppeteer from 'puppeteer-core'
 
-const EDGE = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe'
-const WEB = process.env.E2E_WEB || 'http://127.0.0.1:5173'
-const ADMIN = process.env.E2E_ADMIN || 'http://127.0.0.1:8200'
-const CHAT = process.env.E2E_CHAT || 'http://127.0.0.1:8100'
+const EDGE = process.env.EDGE_PATH || 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe'
+const WEB = process.env.E2E_WEB || 'http://127.0.0.1:8080'
+const ADMIN = process.env.E2E_ADMIN || WEB
+const CHAT = process.env.E2E_CHAT || WEB
 const stamp = Date.now().toString().slice(-7)
 const username = `p3user${stamp}`
 const password = 'p3pass12345'
 const roleName = `p3role${stamp}`
-const docTitle = `P3 浏览器验收 ${stamp}`
-const marker = `P3-BROWSER-${stamp}`
+const docTitle = `浏览器验收 ${stamp}`
+const marker = `E2E-BROWSER-${stamp}`
 
 const results = []
 const pageErrors = []
@@ -166,7 +166,7 @@ try {
   await page.click('[data-testid="new-role"]')
   await page.waitForSelector('.modal-card', { timeout: 10000 })
   await fill('[data-testid="role-name"]', roleName)
-  await fill('[data-testid="role-description"]', 'P3 自动化验收角色')
+  await fill('[data-testid="role-description"]', '自动化验收角色')
   await page.click('[data-permission="document:read"]')
   const chatChecked = await page.$eval('[data-permission="chat:use"]', (el) => el.checked)
   check('新建角色默认勾选 chat:use', chatChecked)
@@ -191,7 +191,7 @@ try {
   await page.waitForSelector('.modal-card', { timeout: 10000 })
   await fill('[data-testid="user-username"]', username)
   await fill('[data-testid="user-email"]', `${username}@example.com`)
-  await fill('[data-testid="user-fullname"]', 'P3 编辑')
+  await fill('[data-testid="user-fullname"]', '自动化编辑')
   await fill('[data-testid="user-password"]', password)
   await page.click('[data-role="viewer"]')
   await page.click('[data-role="editor"]')
@@ -241,7 +241,7 @@ try {
   await fill('[data-testid="document-category"]', 'guide')
   await fill(
     '[data-testid="document-content"]',
-    `这是 P3 浏览器验收文档。唯一标记：${marker}。用于验证文档发布、检索和引用跳转。`,
+    `这是浏览器验收文档。唯一标记：${marker}。用于验证文档发布、检索和引用跳转。`,
   )
   await page.click('[data-testid="save-document"]')
   await page.waitForFunction(() => !document.querySelector('.modal-card'), { timeout: 20000 })
@@ -254,7 +254,7 @@ try {
   await docRow.$eval('.doc-title', (el) => el.click())
   await page.waitForSelector('.modal-card', { timeout: 10000 })
   const currentContent = await page.$eval('[data-testid="document-content"]', (el) => el.value)
-  await fill('[data-testid="document-content"]', `${currentContent}\n编辑补充：P3-EDIT-${stamp}。`)
+  await fill('[data-testid="document-content"]', `${currentContent}\n编辑补充：E2E-EDIT-${stamp}。`)
   await page.click('[data-testid="save-document"]')
   await page.waitForFunction(() => !document.querySelector('.modal-card'), { timeout: 20000 })
   await page.waitForFunction(

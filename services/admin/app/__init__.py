@@ -1,1 +1,1 @@
-"""RBAC Admin API package."""
+"""AI Knowledge Platform admin service package."""

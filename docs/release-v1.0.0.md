@@ -43,11 +43,11 @@ docker compose exec admin python -m app.demo_seed
 
 ## 已知限制
 
-- 本机没有 Docker，Compose/Nginx 未做容器级 `up`；本地用 PostgreSQL + 网关等价验证。
-- 本机没有 JMeter/Java，压测使用等价 Node 脚本。
+- 当前交付环境使用本地 PostgreSQL + 网关做等价验证，容器级 `up` 建议在 Docker 环境复核。
+- 压测使用 Node 脚本，未依赖 JMeter/Java。
 - 文档同步是同步 HTTP + 状态重试，不是 outbox。
 - 只做接口级 RBAC，不做行级 ACL；viewer 可读所有已发布文档。
-- 150 题评测使用原 `rag-agent-kb` 的 FastAPI 语料，不是平台 30 篇种子文档。
+- 150 题评测语料为 FastAPI 官方文档；平台 30 篇种子文档用于功能演示。
 
 ## 相关文档
 
@@ -55,5 +55,4 @@ docker compose exec admin python -m app.demo_seed
 - `docs/demo.md`：3 分钟演示脚本
 - `docs/architecture.md`：架构与安全边界
 - `docs/api.md`：跨服务 API
-- `docs/reports/p5.md`：测试、评测与安全报告
-- `docs/reports/p6.md`：演示与交付记录
+- `docs/reports/quality.md`：测试、压测、评测与安全报告

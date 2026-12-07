@@ -1,19 +1,19 @@
 /**
- * P6 演示截图（真实 Edge + 8080 单入口 + 真实 Ollama）。
- * 用法：cd web && node scripts/capture-p6.mjs
+ * 演示截图（真实 Edge + 8080 单入口 + 真实 Ollama）。
+ * 用法：cd web && node scripts/capture-screenshots.mjs
  * 输出：docs/screenshots/01-login.png ... 04-viewer-denied.png
  */
 import fs from 'node:fs'
 import path from 'node:path'
 import puppeteer from 'puppeteer-core'
 
-const EDGE = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe'
+const EDGE = process.env.EDGE_PATH || 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe'
 const BASE = (process.env.E2E_WEB || 'http://127.0.0.1:8080').replace(/\/$/, '')
 const OUT = path.resolve('..', 'docs', 'screenshots')
 fs.mkdirSync(OUT, { recursive: true })
 const stamp = Date.now().toString().slice(-7)
-const marker = `P6-DEMO-${stamp}`
-const docTitle = `P6 演示文档 ${stamp}`
+const marker = `DEMO-${stamp}`
+const docTitle = `演示文档 ${stamp}`
 let docId = null
 let adminToken = null
 let conversationIds = new Set()
@@ -87,7 +87,7 @@ try {
     body: JSON.stringify({
       title: docTitle,
       content:
-        `${marker} 这篇文档用于 P6 三分钟演示。` +
+        `${marker} 这篇文档用于三分钟演示。` +
         '它说明知识库文档发布后会被切片、向量化，并在聊天回答中以引用来源展示。',
       category: 'guide',
       status: 'published',

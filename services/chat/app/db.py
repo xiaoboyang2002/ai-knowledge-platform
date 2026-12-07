@@ -57,7 +57,7 @@ def init_db() -> None:
         return
 
     Base.metadata.create_all(engine)
-    # 兼容 P1 之前的本地 SQLite 库：create_all 不会给旧表补列。
+    # 兼容旧版本地 SQLite 库：create_all 不会给旧表补列。
     columns = {column["name"] for column in inspect(engine).get_columns("conversations")}
     if "owner_id" not in columns:
         with engine.begin() as connection:

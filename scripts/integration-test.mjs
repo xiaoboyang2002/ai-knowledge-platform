@@ -1,14 +1,14 @@
 /**
- * P5 跨服务集成验收：统一 JWT、权限矩阵、文档可见性、会话隔离、内部接口暴露。
+ * 跨服务集成验收：统一 JWT、权限矩阵、文档可见性、会话隔离、内部接口暴露。
  * 默认走本地 8080 单入口；需要 admin/chat/rag 已启动。
  *
- * 用法：node scripts/p5-integration.mjs
+ * 用法：node scripts/integration-test.mjs
  */
 const BASE = (process.env.E2E_BASE || 'http://127.0.0.1:8080').replace(/\/$/, '')
 const RAG = (process.env.E2E_RAG || 'http://127.0.0.1:8000').replace(/\/$/, '')
 const stamp = Date.now().toString().slice(-7)
-const draftMarker = `P5-DRAFT-${stamp}`
-const pubMarker = `P5-PUB-${stamp}`
+const draftMarker = `INT-DRAFT-${stamp}`
+const pubMarker = `INT-PUB-${stamp}`
 
 const results = []
 const check = (name, ok, detail = '') => {
@@ -109,7 +109,7 @@ try {
   const draft = await json(editor.access_token, '/api/documents', {
     method: 'POST',
     body: JSON.stringify({
-      title: `P5 草稿 ${stamp}`,
+      title: `集成测试草稿 ${stamp}`,
       content: `${draftMarker} 这段正文只允许编辑者和管理员看到。`,
       category: 'guide',
       status: 'draft',
@@ -121,7 +121,7 @@ try {
   const published = await json(editor.access_token, '/api/documents', {
     method: 'POST',
     body: JSON.stringify({
-      title: `P5 已发布 ${stamp}`,
+      title: `集成测试已发布 ${stamp}`,
       content: `${pubMarker} 这段正文允许所有已登录用户检索。`,
       category: 'guide',
       status: 'published',
@@ -169,7 +169,7 @@ try {
   // ---------- 会话隔离 ----------
   const adminConversation = await json(admin.access_token, '/api/conversations', {
     method: 'POST',
-    body: JSON.stringify({ title: `P5 隔离会话 ${stamp}` }),
+    body: JSON.stringify({ title: `集成测试隔离会话 ${stamp}` }),
   })
   if (adminConversation.response.status !== 200) {
     throw new Error(`create conversation: ${adminConversation.response.status}`)

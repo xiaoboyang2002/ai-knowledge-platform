@@ -63,7 +63,7 @@ def init_db() -> None:
         return
 
     Base.metadata.create_all(bind=engine)
-    # 兼容 P2 之前的本地 SQLite 库：create_all 不会给旧 documents 表补列。
+    # 兼容旧版本地 SQLite 库：create_all 不会给旧 documents 表补列。
     columns = {column["name"] for column in inspect(engine).get_columns("documents")}
     additions = {
         "version": "ALTER TABLE documents ADD COLUMN version INTEGER NOT NULL DEFAULT 1",

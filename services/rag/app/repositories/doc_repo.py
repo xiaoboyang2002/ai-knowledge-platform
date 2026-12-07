@@ -39,7 +39,7 @@ CREATE INDEX IF NOT EXISTS idx_messages_session ON messages(session_id, id);
 
 
 def _ensure_document_columns(con: sqlite3.Connection) -> None:
-    """兼容 P2 之前的 kb.sqlite3：CREATE TABLE IF NOT EXISTS 不会补列。"""
+    """兼容旧版本 kb.sqlite3：CREATE TABLE IF NOT EXISTS 不会补列。"""
     columns = {row["name"] for row in con.execute("PRAGMA table_info(documents)")}
     additions = {
         "document_id": "ALTER TABLE documents ADD COLUMN document_id INTEGER",

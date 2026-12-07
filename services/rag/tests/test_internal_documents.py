@@ -1,4 +1,4 @@
-"""P2：admin -> rag 内部文档同步与 published 过滤。"""
+"""文档同步：admin -> rag 内部文档同步与 published 过滤。"""
 from __future__ import annotations
 
 import os
