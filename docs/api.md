@@ -81,6 +81,29 @@ viewer 只有 `chat:use` 与 `document:read`，因此看不到后台入口；直
 - SSE `/api/chat` 必须关闭 `proxy_buffering`（`infra/nginx.conf` 已配置）。
 - PostgreSQL：`platform_admin`、`platform_chat` 两个库，结构由 Alembic 管理。
 
+### P5 权限与安全
+
+文档读取按 `document:write` 区分可见范围：
+
+```http
+GET /api/documents
+Authorization: Bearer <viewer-jwt>
+```
+
+- viewer 只返回 `published`，`total` 也只统计已发布文档。
+- viewer 传 `status=draft` 返回 403。
+
+```http
+GET /api/documents/{id}
+Authorization: Bearer <viewer-jwt>
+```
+
+- 已发布：200。
+- 草稿：403（缺少 `document:write`）。
+- editor/admin：可读草稿。
+
+写操作、用户管理、角色管理仍由后端 `require_permission` 校验，前端只负责显隐。匿名、篡改、过期 JWT 均为 401；跨用户访问会话为 404。
+
 ## P2：文档同步
 
 admin 文档写接口：

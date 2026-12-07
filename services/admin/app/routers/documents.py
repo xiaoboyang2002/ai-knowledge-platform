@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.db import get_db
-from app.dependencies import require_permission
+from app.dependencies import has_permission, require_permission
 from app.models import User
 from app.schemas import DocumentCreate, DocumentOut, DocumentUpdate, Page, ReindexResult
 from app.services.document_service import DocumentService
@@ -23,10 +23,20 @@ def list_documents(
     search: str | None = Query(default=None, max_length=100),
     category: str | None = Query(default=None, max_length=50),
     status_value: Literal["draft", "published"] | None = Query(default=None, alias="status"),
-    _: User = Depends(require_permission("document:read")),
+    current_user: User = Depends(require_permission("document:read")),
     db: Session = Depends(get_db),
 ):
-    return DocumentService(db).list(page, page_size, search, category, status_value)
+    can_manage = has_permission(current_user, "document:write")
+    if status_value == "draft" and not can_manage:
+        raise HTTPException(status_code=403, detail="缺少权限：document:write")
+    return DocumentService(db).list(
+        page,
+        page_size,
+        search,
+        category,
+        status_value,
+        include_drafts=can_manage,
+    )
 
 
 @router.post("", response_model=DocumentOut, status_code=201, summary="新建文档")
@@ -49,10 +59,13 @@ def reindex_all(
 @router.get("/{document_id}", response_model=DocumentOut, summary="文档详情")
 def get_document(
     document_id: int,
-    _: User = Depends(require_permission("document:read")),
+    current_user: User = Depends(require_permission("document:read")),
     db: Session = Depends(get_db),
 ):
-    return DocumentService(db).get_out_or_404(document_id)
+    return DocumentService(db).get_out_or_404(
+        document_id,
+        include_drafts=has_permission(current_user, "document:write"),
+    )
 
 
 @router.patch("/{document_id}", response_model=DocumentOut, summary="更新文档")

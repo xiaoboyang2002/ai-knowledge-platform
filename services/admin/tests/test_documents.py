@@ -82,3 +82,33 @@ def test_update_and_delete_document(client, seeded, editor_headers):
 
 def test_document_not_found(client, seeded, editor_headers):
     assert client.get("/api/documents/99999", headers=editor_headers).status_code == 404
+
+
+def test_viewer_only_reads_published_documents(client, seeded, editor_headers, viewer_headers):
+    draft = _create_document(
+        client, editor_headers, title="viewer 不应看到的草稿", status="draft"
+    )
+    published = _create_document(
+        client, editor_headers, title="viewer 可以看的已发布", status="published"
+    )
+
+    # editor 先查询并写入缓存，确认缓存不能把草稿泄露给 viewer。
+    editor_page = client.get("/api/documents", headers=editor_headers)
+    assert editor_page.status_code == 200
+    assert editor_page.json()["total"] == 2
+
+    viewer_page = client.get("/api/documents", headers=viewer_headers)
+    assert viewer_page.status_code == 200
+    body = viewer_page.json()
+    assert body["total"] == 1
+    assert [item["id"] for item in body["items"]] == [published.json()["id"]]
+
+    assert client.get(
+        f"/api/documents/{published.json()['id']}", headers=viewer_headers
+    ).status_code == 200
+    assert client.get(
+        f"/api/documents/{draft.json()['id']}", headers=viewer_headers
+    ).status_code == 403
+    assert client.get(
+        "/api/documents?status=draft", headers=viewer_headers
+    ).status_code == 403

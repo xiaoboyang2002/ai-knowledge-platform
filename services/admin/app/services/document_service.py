@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.cache import cache
 from app.config import settings
-from app.errors import NotFound
+from app.errors import Forbidden, NotFound
 from app.models import Document, User, utcnow
 from app.repositories.document_repo import DocumentRepository
 from app.schemas import DocumentCreate, DocumentOut, DocumentUpdate, Page, ReindexResult
@@ -25,13 +25,20 @@ class DocumentService:
         search: str | None = None,
         category: str | None = None,
         status: str | None = None,
+        include_drafts: bool = True,
     ) -> Page[DocumentOut]:
-        key = f"documents:list:{page}:{page_size}:{search or ''}:{category or ''}:{status or ''}"
+        scope = "all" if include_drafts else "published"
+        key = (
+            f"documents:list:{scope}:{page}:{page_size}:"
+            f"{search or ''}:{category or ''}:{status or ''}"
+        )
         cached = cache.get_json(key)
         if cached is not None:
             return Page[DocumentOut].model_validate(cached)
 
-        items, total = self.documents.list(page, page_size, search, category, status)
+        items, total = self.documents.list(
+            page, page_size, search, category, status, published_only=not include_drafts
+        )
         result = Page[DocumentOut](
             items=[DocumentOut.model_validate(item) for item in items],
             total=total,
@@ -47,13 +54,18 @@ class DocumentService:
             raise NotFound("文档不存在")
         return document
 
-    def get_out_or_404(self, document_id: int) -> DocumentOut:
-        key = f"documents:item:{document_id}"
+    def get_out_or_404(
+        self, document_id: int, include_drafts: bool = True
+    ) -> DocumentOut:
+        scope = "all" if include_drafts else "published"
+        key = f"documents:item:{scope}:{document_id}"
         cached = cache.get_json(key)
         if cached is not None:
             return DocumentOut.model_validate(cached)
 
         document = self.get_model_or_404(document_id)
+        if not include_drafts and document.status != "published":
+            raise Forbidden("无权查看草稿文档")
         result = DocumentOut.model_validate(document)
         cache.set_json(key, result.model_dump(), ttl=settings.cache_ttl)
         return result

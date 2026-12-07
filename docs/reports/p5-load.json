@@ -1,0 +1,54 @@
+{
+  "generated_at": "2026-12-07T12:55:17.935Z",
+  "base": "http://127.0.0.1:8080",
+  "non_llm": {
+    "overall": {
+      "concurrency": 20,
+      "loops": 10,
+      "requests": 800,
+      "wall_ms": 2780,
+      "avg_ms": 64,
+      "p50_ms": 32,
+      "p95_ms": 147,
+      "max_ms": 900,
+      "errors": []
+    },
+    "endpoints": {
+      "gateway_healthz": {
+        "requests": 200,
+        "avg_ms": 4,
+        "p50_ms": 1,
+        "p95_ms": 34,
+        "max_ms": 44
+      },
+      "auth_me": {
+        "requests": 200,
+        "avg_ms": 121,
+        "p50_ms": 109,
+        "p95_ms": 231,
+        "max_ms": 854
+      },
+      "documents": {
+        "requests": 200,
+        "avg_ms": 118,
+        "p50_ms": 121,
+        "p95_ms": 167,
+        "max_ms": 900
+      },
+      "conversations": {
+        "requests": 200,
+        "avg_ms": 12,
+        "p50_ms": 10,
+        "p95_ms": 26,
+        "max_ms": 52
+      }
+    }
+  },
+  "sse": {
+    "first_token_ms": 938,
+    "total_ms": 4162,
+    "has_token": true,
+    "has_done": true
+  },
+  "passed": true
+}

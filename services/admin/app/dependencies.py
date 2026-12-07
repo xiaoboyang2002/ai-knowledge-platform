@@ -37,9 +37,13 @@ def permission_codes(user: User) -> set[str]:
     return {permission.code for role in user.roles for permission in role.permissions}
 
 
+def has_permission(user: User, code: str) -> bool:
+    return user.is_superuser or code in permission_codes(user)
+
+
 def require_permission(code: str):
     def checker(current_user: User = Depends(get_current_user)) -> User:
-        if current_user.is_superuser or code in permission_codes(current_user):
+        if has_permission(current_user, code):
             return current_user
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,

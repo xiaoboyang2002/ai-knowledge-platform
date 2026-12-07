@@ -1,6 +1,11 @@
 """统一 JWT 与会话隔离测试。"""
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
+
+import jwt
+
+from app.config import settings
 from tests.conftest import make_token, parse_sse
 
 
@@ -12,6 +17,35 @@ def test_anonymous_chat_is_401(client):
 def test_invalid_token_is_401(client):
     response = client.get("/api/conversations", headers={"Authorization": "Bearer not-a-token"})
     assert response.status_code == 401
+
+
+def test_expired_and_tampered_jwt_are_401(client):
+    now = datetime.now(timezone.utc)
+    expired = jwt.encode(
+        {
+            "sub": "1",
+            "username": "admin",
+            "roles": ["admin"],
+            "permissions": ["chat:use"],
+            "is_superuser": False,
+            "iss": settings.jwt_issuer,
+            "aud": settings.jwt_audience,
+            "iat": now - timedelta(hours=2),
+            "exp": now - timedelta(hours=1),
+            "type": "access",
+        },
+        settings.jwt_secret,
+        algorithm=settings.jwt_algorithm,
+    )
+    assert client.get(
+        "/api/conversations", headers={"Authorization": f"Bearer {expired}"}
+    ).status_code == 401
+
+    valid = make_token()
+    tampered = valid[:-1] + ("A" if valid[-1] != "A" else "B")
+    assert client.get(
+        "/api/conversations", headers={"Authorization": f"Bearer {tampered}"}
+    ).status_code == 401
 
 
 def test_missing_chat_permission_is_403(client):

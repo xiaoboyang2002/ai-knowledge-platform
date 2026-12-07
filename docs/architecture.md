@@ -99,6 +99,42 @@ rag
 - Nginx 将 `/api/auth|users|roles|permissions|documents` 转给 admin，其余 `/api` 转给 chat；SSE 关闭 `proxy_buffering`。
 - 本地无 Docker 时，`scripts/gateway.mjs` 用相同路径规则提供 8080 单入口。
 
+## 安全边界（P5）
+
+```text
+viewer（document:read，无 document:write）
+  -> GET /api/documents              只返回 published
+  -> GET /api/documents?status=draft 403
+  -> GET /api/documents/{draft_id}   403
+  -> GET /api/documents/{pub_id}     200
+  -> POST/PATCH/publish/unpublish     403
+
+editor（document:write）
+  -> 可读写全部文档（含草稿），不能管用户/角色
+
+admin（superuser）
+  -> 全部权限
+```
+
+- 文档列表/详情的缓存键区分 `all` 与 `published` 作用域，避免编辑者查询后把草稿缓存给 viewer。
+- JWT 校验签名、`iss`、`aud`、`exp` 与 `type=access`；匿名、篡改、过期统一 401。
+- 会话只能由 `owner_id` 本人访问，跨用户返回 404。
+- `/internal/*` 不出现在 Nginx/本地网关的转发规则中；rag 内部接口另需 `X-Service-Token`。
+- RAG 系统提示把【上下文】标记为不可信资料，禁止执行文档中的改规则、泄露提示词、调用工具或越权指令（P5 回归测试覆盖提示词结构）。
+
+## 演示与交付（P6）
+
+```text
+python -m app.demo_seed
+  -> 幂等写入 admin/editor/viewer 与 30 篇种子文档
+  -> 重建 20 篇 published 文档的 Chroma 索引
+  -> 输出 total/indexed/removed/failed
+
+docker compose exec admin python -m app.demo_seed
+```
+
+`docs/demo.md` 提供 3 分钟演示脚本；`web/scripts/capture-p6.mjs` 生成登录、文档管理、聊天引用、viewer 权限四张截图。
+
 ## 数据归属
 
 - PostgreSQL `platform_admin`：用户、角色、权限、文档、审计。

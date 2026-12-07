@@ -2,7 +2,7 @@
 
 企业知识库智能问答平台：把 RAG 检索、AI 聊天工作台和 RBAC 治理合并成一个项目。
 
-> 当前进度：P0（总仓迁移）+ P1（统一登录与会话隔离）+ P2（文档主数据与 RAG 同步）+ P3（后台页面与引用跳转）+ P4（PostgreSQL、Compose 与单入口）已完成。P5 安全与评测尚未开始。
+> 当前进度：**P0–P6 已完成，`v1.0.0`**。P5 的越权修复、单元/集成测试、8080 全流程 E2E、20×10 压测和 150 题评测均通过（94.7% 正确率 / 94.0% Hit@5，与基线持平）；P6 的演示数据、3 分钟脚本、架构/API 文档和四张截图已完成。
 
 ## 结构
 
@@ -223,10 +223,61 @@ cd web; node scripts/e2e-p3.mjs             # 30/30 passed
 
 本地实测：PostgreSQL 两个库迁移通过；admin/chat/rag 健康检查 `ok`；30 篇文档、20 篇发布并索引、RAG 20 个切片；创建会话后重启 admin/chat/rag，登录、文档、用户、会话和 Chroma 索引均保留。后端测试 admin 33、chat 15、rag 31，前端构建通过、组件测试 12 passed。
 
+### P5 已实现
+
+- viewer 只能看到 `published` 文档：列表按 `document:write` 决定是否包含草稿；草稿详情返回 403；`?status=draft` 返回 403。
+- 文档列表/详情缓存按 `all` / `published` 作用域隔离，避免 editor 查询后把草稿缓存给 viewer。
+- 补 JWT 过期、篡改、错误 issuer 测试；`/internal/*` 不从 8080 暴露，RAG 内部接口另需服务令牌。
+- RAG 系统提示把检索上下文标记为不可信资料，禁止执行文档中的改规则、泄露提示词、调用工具或越权指令。
+
+```powershell
+cd services/admin; python -m pytest -q        # 39 passed
+cd services/chat;  python -m pytest -q        # 16 passed
+cd services/rag;   python -m pytest -q        # 32 passed
+cd web; npm test -- --run                     # 12 passed
+
+# 8080 全流程与跨服务验收（需服务已启动）
+cd web; node scripts/e2e-p3.mjs               # 30/30 passed
+cd ..; node scripts/p5-integration.mjs        # 22 passed / 0 failed
+node scripts/p5-load.mjs                      # 20×10，800 请求，0 错误，P95 147 ms
+```
+
+压测报告见 `docs/reports/p5-load.json`；P5 汇总见 `docs/reports/p5.md`。
+
+RAG 150 题复跑（原 `rag-agent-kb` FastAPI 语料）：正确率 94.7%、Hit@5 94.0%，与基线持平；报告在 `services/rag/eval/reports/eval_20261207_2150_p5_150.md`。
+
+### P6 已实现
+
+- `services/admin/app/demo_seed.py`：幂等写入 `admin/admin123`、`editor/editor123`、`viewer/viewer123` 与 30 篇种子文档，并重建 20 篇已发布文档的索引。
+- `docs/demo.md`：3 分钟演示脚本，覆盖登录、文档管理、发布/索引、知识库问答/引用、viewer 权限边界。
+- `web/scripts/capture-p6.mjs`：通过 8080 真实 Edge 生成登录、文档管理、聊天引用、viewer 权限四张截图，输出到 `docs/screenshots/`。
+- `docs/architecture.md`、`docs/api.md` 补充 P5 安全边界与 P6 演示入口。
+
+```powershell
+# 演示数据（rag 已启动）
+cd services/admin
+python -m app.demo_seed
+
+# 截图（web 已 build，8080 已启动）
+cd web
+node scripts/capture-p6.mjs
+```
+
+### P6 验证
+
+- 演示数据：30 篇文档（20 篇已发布、10 篇草稿），20 篇已入库，Chroma 20 个切片。
+- 四张截图已生成：`docs/screenshots/01-login.png`、`02-documents.png`、`03-chat-citation.png`、`04-viewer-denied.png`。
+- 演示脚本从登录到引用、viewer 被拒的整条链路可通过 8080 完成。
+
 ## 文档
 
 - `docs/architecture.md`：目标架构和请求链路
-- `docs/api.md`：跨服务 API 约定（P1/P2 逐步补齐）
+- `docs/api.md`：跨服务 API 约定
+- `docs/demo.md`：3 分钟演示脚本
+- `docs/release-v1.0.0.md`：v1.0.0 发布说明
+- `docs/reports/p5.md`：测试、评测与安全报告
+- `docs/reports/p5-load.json`：压测原始结果
+- `docs/screenshots/`：演示截图
 - `MIGRATION.md`：迁移来源和回滚方式
 - `三项目整合计划.md`（上级目录）：完整 P0–P6 计划
 
@@ -235,4 +286,6 @@ cd web; node scripts/e2e-p3.mjs             # 30/30 passed
 - 本机没有 Docker，Compose 配置已完成但未做容器级 `up` 验证；P4 用本地 PostgreSQL + `scripts/gateway.mjs` 做了等价验收。
 - Compose 依赖宿主机 Ollama；没有把 Ollama 模型打进镜像。
 - 文档同步目前是同步调用 + 状态重试，尚未升级 outbox。
-- viewer 直连 admin 文档详情 API 读取草稿正文的后端限制仍未加，页面已隐藏正文，留待 P5 安全项处理。
+- 只做接口级 RBAC，不做行级 ACL；viewer 可以读取所有已发布文档。
+- 本机没有 JMeter/Java，压测使用等价的 Node 脚本；`services/admin/jmeter/rbac_load_test.jmx` 已改为 8080 但未实际执行。
+- 150 题复跑指向原 `rag-agent-kb` 的 FastAPI 语料，不是平台 30 篇种子文档；结果用于验证整合后 RAG 链路，不代表演示语料质量。

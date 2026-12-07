@@ -20,6 +20,7 @@ class DocumentRepository:
         search: str | None = None,
         category: str | None = None,
         status: str | None = None,
+        published_only: bool = False,
     ) -> tuple[list[Document], int]:
         stmt = select(Document)
         if search:
@@ -27,7 +28,9 @@ class DocumentRepository:
             stmt = stmt.where(or_(Document.title.ilike(like), Document.content.ilike(like)))
         if category:
             stmt = stmt.where(Document.category == category)
-        if status:
+        if published_only:
+            stmt = stmt.where(Document.status == "published")
+        elif status:
             stmt = stmt.where(Document.status == status)
 
         total = self.db.scalar(select(func.count()).select_from(stmt.subquery())) or 0

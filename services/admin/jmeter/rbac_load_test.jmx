@@ -19,7 +19,7 @@
           </elementProp>
         </collectionProp>
       </elementProp>
-      <stringProp name="TestPlan.comments">先登录拿 JWT，再并发查询文档列表。运行：jmeter -n -t jmeter/rbac_load_test.jmx -Jhost=127.0.0.1 -Jport=8200 -l reports/jmeter.jtl -e -o reports/jmeter-report</stringProp>
+      <stringProp name="TestPlan.comments">先登录拿 JWT，再并发查询文档列表。默认走 8080 单入口。运行：jmeter -n -t jmeter/rbac_load_test.jmx -Jhost=127.0.0.1 -Jport=8080 -l reports/jmeter.jtl -e -o reports/jmeter-report</stringProp>
       <boolProp name="TestPlan.user_define_classpath"></boolProp>
     </TestPlan>
     <hashTree>
@@ -28,7 +28,7 @@
           <collectionProp name="Arguments.arguments"/>
         </elementProp>
         <stringProp name="HTTPSampler.domain">${__P(host,127.0.0.1)}</stringProp>
-        <stringProp name="HTTPSampler.port">${__P(port,8200)}</stringProp>
+        <stringProp name="HTTPSampler.port">${__P(port,8080)}</stringProp>
         <stringProp name="HTTPSampler.protocol">http</stringProp>
         <stringProp name="HTTPSampler.contentEncoding">UTF-8</stringProp>
         <stringProp name="HTTPSampler.path"></stringProp>
