@@ -8,11 +8,14 @@ Browser
        -> /                                   web (Vue SPA)
        -> /api/auth|users|roles|permissions   admin :8200
        -> /api/documents                      admin :8200
-       -> /api/conversations|chat             chat  :8100
+       -> /api/conversations|chat|meta|health chat  :8100
        -> /internal/*（仅内网）                 rag   :8000
               -> Chroma
               -> bge-m3 / qwen (Ollama)
-              -> PostgreSQL / Redis
+
+admin/chat -> PostgreSQL（platform_admin / platform_chat）
+admin      -> Redis（权限缓存、文档列表缓存）
+rag        -> Chroma 持久卷
 ```
 
 ## 服务职责
@@ -70,10 +73,36 @@ AdminLayout
 
 聊天页顶部用户菜单显示角色徽标；有写权限时显示“管理后台”。引用 chip 直接链到 `/documents/:id`，新标签打开，不打断当前会话。
 
+## 部署与持久化（P4）
+
+```text
+nginx :8080（唯一宿主机端口）
+  -> web nginx（静态）
+  -> admin :8200
+  -> chat :8100
+  -> rag :8000（不经 nginx 暴露，由 chat 内网调用）
+
+postgres:16-alpine
+  volume pg_data
+  database platform_admin -> admin 用户/角色/权限/文档
+  database platform_chat  -> chat 会话/消息
+
+redis:7-alpine
+  volume redis_data, appendonly yes
+
+rag
+  volume rag_data -> /app/data/chroma
+```
+
+- `admin`、`chat` 启动命令先执行 `alembic upgrade head`；应用启动时检查 `alembic_version`，未迁移报错。
+- `admin` 容器启动时执行一次幂等 `app.seed`，写入演示账号和 30 篇种子文档。
+- Nginx 将 `/api/auth|users|roles|permissions|documents` 转给 admin，其余 `/api` 转给 chat；SSE 关闭 `proxy_buffering`。
+- 本地无 Docker 时，`scripts/gateway.mjs` 用相同路径规则提供 8080 单入口。
+
 ## 数据归属
 
-- PostgreSQL `auth` schema：用户、角色、权限、文档、审计。
-- PostgreSQL `chat` schema：会话、消息。
+- PostgreSQL `platform_admin`：用户、角色、权限、文档、审计。
+- PostgreSQL `platform_chat`：会话、消息。
 - Chroma：切片和向量，metadata 带 `document_id/version/status/category`。
 - Redis：权限缓存、文档列表缓存、后续的 token 黑名单/限流。
 

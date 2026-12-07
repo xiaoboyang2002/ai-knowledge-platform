@@ -1,0 +1,6 @@
+# 根目录便捷入口；实际服务定义在 infra/docker-compose.yml。
+# 需要 Docker Compose v2.20+（include 支持）。
+name: ${COMPOSE_PROJECT_NAME:-ai-knowledge-platform}
+
+include:
+  - path: infra/docker-compose.yml

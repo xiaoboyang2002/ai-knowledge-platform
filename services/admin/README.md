@@ -40,7 +40,7 @@ flowchart LR
     DS --> RD
 ```
 
-- 本地默认 SQLite，零依赖启动；`docker-compose.yml` 切换 PostgreSQL + Redis。
+- 生产/联调使用 PostgreSQL，表结构由 Alembic 管理；SQLite 仅用于测试。
 - Redis 挂掉会自动退回进程内 TTL 缓存，不影响接口可用性。
 
 ## 2. 功能
@@ -62,7 +62,7 @@ flowchart LR
 |---|---|
 | Web | FastAPI、Uvicorn、Pydantic v2 |
 | 认证 | PyJWT、OAuth2 Password Flow、pwdlib[Argon2] |
-| 数据 | SQLAlchemy 2.0、PostgreSQL 16（Compose）/ SQLite（本地） |
+| 数据 | SQLAlchemy 2.0、PostgreSQL 16、Alembic；SQLite 仅测试 |
 | 缓存 | Redis 7；不可用时内存 TTL 兜底 |
 | 测试 | pytest、pytest-cov、httpx TestClient |
 | 部署 | Docker、Docker Compose |
@@ -106,6 +106,7 @@ python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 copy .env.example .env
+python -m alembic upgrade head
 python -m app.seed
 uvicorn app.main:app --reload --port 8200
 ```
@@ -175,23 +176,27 @@ python -m pytest --cov=app --cov-report=term-missing
 
 ## 8. Docker Compose
 
+总仓的编排在根目录：
+
 ```powershell
+cd ..\..
+copy .env.example .env
 docker compose up -d --build
 docker compose ps
-docker compose logs -f api
+docker compose logs -f admin
 ```
 
-- API：<http://localhost:8200/docs>
-- PostgreSQL：容器内 `postgres:5432`，数据在命名卷 `pgdata`
-- Redis：容器内 `redis:6379`
-- 启动时自动执行 `python -m app.seed`，重复执行不会重复插入数据
+- 浏览器入口：<http://localhost:8080>（Nginx），admin 不单独暴露。
+- PostgreSQL：容器内 `postgres:5432`，数据在命名卷 `pg_data`；两个库 `platform_admin/platform_chat`。
+- Redis：容器内 `redis:6379`。
+- 容器启动先执行 `alembic upgrade head`，再执行 `python -m app.seed`；后续可用 `docker compose exec admin python -m app.reindex` 建索引。
 
 ```powershell
 docker compose down       # 保留数据
-docker compose down -v    # 连 PostgreSQL 数据一起删
+docker compose down -v    # 连 PostgreSQL/Redis/Chroma 数据一起删
 ```
 
-> 本机没有安装 Docker，以上编排只做了 YAML 语法和文件结构校验，未实际构建镜像。
+> 本机没有安装 Docker，P4 的容器编排只做了 YAML 结构校验；本地用 PostgreSQL + `scripts/gateway.mjs` 完成等价验收。
 
 ## 9. JMeter 并发测试
 
@@ -257,11 +262,11 @@ python scripts/eval_projects.py
 
 ## 12. 已知限制
 
-- 单服务后端，没有前端页面；Swagger 和 curl 即可演示。
+- 本服务不单独提供前端页面；总仓 `web/` 是统一工作台，Nginx 入口见根目录 `infra/`。
 - 只有 access token，没有 refresh token / 主动吊销列表；生产可加 Redis 黑名单。
 - 权限是接口级 RBAC，没有行级/字段级权限。
 - 缓存失效使用前缀删除，适合当前规模；数据量更大时可按文档 ID 维护索引。
-- Docker Compose 未在本机实际启动；首次部署需确认 8200 端口和 PostgreSQL 密码。
+- 总仓 Docker Compose 尚未在本机实际启动；首次部署需确认 8080 入口、PostgreSQL 密码和 Ollama 可用。
 - JMeter 结果是本机 20 并发 ×10 轮的小规模压测，不代表生产容量；更大并发需另跑并观察 PostgreSQL/Redis。
 
 ## 13. 开发排期（10 个工作日）

@@ -2,7 +2,7 @@
 
 企业知识库智能问答平台：把 RAG 检索、AI 聊天工作台和 RBAC 治理合并成一个项目。
 
-> 当前进度：P0（总仓迁移）+ P1（统一登录与会话隔离）+ P2（文档主数据与 RAG 同步）+ P3（后台页面与引用跳转）已完成。P4 统一部署尚未开始。
+> 当前进度：P0（总仓迁移）+ P1（统一登录与会话隔离）+ P2（文档主数据与 RAG 同步）+ P3（后台页面与引用跳转）+ P4（PostgreSQL、Compose 与单入口）已完成。P5 安全与评测尚未开始。
 
 ## 结构
 
@@ -28,50 +28,82 @@ docs/       架构、API、演示
 
 三个原仓库已打本地 tag `pre-integration`，原仓库不删除。详细说明见 `MIGRATION.md`。
 
-## 本地启动
+## 启动方式
 
-每个服务保留自己的依赖和 `.env`：
+### 方式一：Docker Compose（单入口）
+
+前置：Docker Desktop / Docker Engine，且宿主机已运行 Ollama（默认 `qwen3.5:9b` + `bge-m3`）。
 
 ```powershell
-# admin
-cd services/admin
+copy .env.example .env
+# 修改 .env 里的 POSTGRES_PASSWORD、JWT_SECRET、RAG_SERVICE_TOKEN
+docker compose up -d --build
+# 或：docker compose --env-file .env -f infra/docker-compose.yml up -d --build
+```
+
+浏览器只访问 `http://127.0.0.1:8080`。Nginx 按路径把 `/api/auth|users|roles|permissions|documents` 转给 admin，其余 `/api` 转给 chat；web、rag、PostgreSQL、Redis 都不对宿主机暴露。Compose 启动时会自动执行 Alembic 迁移并写入种子账号。
+
+### 方式二：本地进程（无 Docker）
+
+需要本机已有 PostgreSQL 与 Redis，并创建 `platform_admin`、`platform_chat` 两个库；然后：
+
+```powershell
+# 每个服务复制环境变量
+copy .env.example .env
+copy services\admin\.env.example services\admin\.env
+copy services\chat\.env.example services\chat\.env
+copy services\rag\.env.example services\rag\.env
+
+# admin：迁移 + 种子
+cd services\admin
 python -m venv .venv
 .\.venv\Scripts\Activate
 pip install -r requirements.txt
-copy .env.example .env
+python -m alembic upgrade head
 python -m app.seed
 uvicorn app.main:app --port 8200
 
-# chat
-cd services/chat
+# chat：迁移
+cd ..\chat
 python -m venv .venv
 .\.venv\Scripts\Activate
 pip install -r requirements.txt
-copy .env.example .env
+python -m alembic upgrade head
 uvicorn app.main:app --port 8100
 
 # rag
-cd services/rag
+cd ..\rag
 python -m venv .venv
 .\.venv\Scripts\Activate
 pip install -r requirements.txt
-copy .env.example .env
 uvicorn app.main:app --port 8000
 
-# web
-cd web
-npm install
-npm run dev
+# 首次索引（rag 已启动）
+cd ..\admin
+python -m app.reindex
 ```
 
-或使用统一启动脚本（需要预先准备各服务的 Python）：
+统一启动脚本会先跑两个 Alembic 迁移；`-Seed` 会额外写入种子数据：
 
 ```powershell
 $env:PYTHON_ADMIN = "E:\path\to\admin\.venv\Scripts\python.exe"
 $env:PYTHON_CHAT  = "E:\path\to\chat\.venv\Scripts\python.exe"
 $env:PYTHON_RAG   = "E:\path\to\rag\.venv\Scripts\python.exe"
-.\scripts\dev.ps1 -Service all
+.\scripts\dev.ps1 -Service all -Seed
 ```
+
+要验证单入口，构建前端后启动本地网关（与 `infra/nginx.conf` 的路由等价）：
+
+```powershell
+cd web
+npm install
+npm run build
+cd ..
+node scripts\gateway.mjs
+# http://127.0.0.1:8080
+```
+
+开发热更新仍可用 `cd web; npm run dev`，浏览器访问 `:5173`，Vite 代理到三个后端。
 
 ## 统一认证约定
 
@@ -165,6 +197,32 @@ node scripts/e2e-login.mjs        # 8/8 passed
 
 真实浏览器流程覆盖：admin 登录 → 刷新保持 → 后台移动端 → 建角色/权限勾选 → 建用户/editor/启停 → 建文档/编辑/发布/下架/重发 → 聊天知识库引用 → 打开只读文档页 → 删除文档/用户 → viewer 无管理入口和路由拦截 → 失效 token 回登录页。
 
+### P4 已实现
+
+- `admin` 与 `chat` 从 SQLite 切到 PostgreSQL，分别使用 `platform_admin`、`platform_chat` 数据库。
+- 两个服务各有一套 Alembic 初始迁移；启动时检查 `alembic_version`，未迁移直接报错，不再依赖 `create_all` 建生产表。
+- 新增 `infra/docker-compose.yml`：PostgreSQL、Redis、admin、chat、rag、web、Nginx 七个服务；命名卷保存数据库、Redis AOF 和 Chroma。
+- 新增 `infra/nginx.conf` 与 `infra/proxy_params`：只暴露 `:8080`，按路径分发 admin/chat，SSE 关闭缓冲，rag 和数据库不对外。
+- 统一根 `.env.example`；Compose 强制要求设置数据库密码，JWT/RAG 令牌仍只放在后端环境变量中。
+- `scripts/gateway.mjs` 提供无 Docker 时的等价单入口；`scripts/dev.ps1` 启动前自动执行 Alembic，`-Seed` 可写种子。
+- 增加 admin/chat `Dockerfile` 的迁移文件与启动命令，补齐 rag `Dockerfile`。
+
+### P4 验证
+
+```powershell
+# 迁移一致性
+cd services/admin; python -m alembic check   # No new upgrade operations detected
+cd services/chat;  python -m alembic check   # No new upgrade operations detected
+
+# 单入口（8080）跑完整 P3 流程
+$env:E2E_WEB="http://127.0.0.1:8080"
+$env:E2E_ADMIN="http://127.0.0.1:8080"
+$env:E2E_CHAT="http://127.0.0.1:8080"
+cd web; node scripts/e2e-p3.mjs             # 30/30 passed
+```
+
+本地实测：PostgreSQL 两个库迁移通过；admin/chat/rag 健康检查 `ok`；30 篇文档、20 篇发布并索引、RAG 20 个切片；创建会话后重启 admin/chat/rag，登录、文档、用户、会话和 Chroma 索引均保留。后端测试 admin 33、chat 15、rag 31，前端构建通过、组件测试 12 passed。
+
 ## 文档
 
 - `docs/architecture.md`：目标架构和请求链路
@@ -174,7 +232,7 @@ node scripts/e2e-login.mjs        # 8/8 passed
 
 ## 已知限制
 
-- 目前仍是三个独立服务，开发期由 Vite 代理；尚未加 Nginx 总入口。
-- 生产 Nginx 的 `/api/auth`、`/api/users` 等 admin 路由随 P4 接入。
+- 本机没有 Docker，Compose 配置已完成但未做容器级 `up` 验证；P4 用本地 PostgreSQL + `scripts/gateway.mjs` 做了等价验收。
+- Compose 依赖宿主机 Ollama；没有把 Ollama 模型打进镜像。
 - 文档同步目前是同步调用 + 状态重试，尚未升级 outbox。
-- 本机没有 Docker，Compose 将在 P4 补齐并验证。
+- viewer 直连 admin 文档详情 API 读取草稿正文的后端限制仍未加，页面已隐藏正文，留待 P5 安全项处理。

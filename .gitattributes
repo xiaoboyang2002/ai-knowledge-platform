@@ -1,0 +1,9 @@
+# 容器内脚本/配置使用 LF，避免 Windows 检出后 CRLF 破坏 shell 与 Nginx。
+*.sh text eol=lf
+infra/nginx.conf text eol=lf
+infra/proxy_params text eol=lf
+infra/docker-compose.yml text eol=lf
+web/nginx.conf text eol=lf
+docker-compose.yml text eol=lf
+scripts/*.mjs text eol=lf
+services/**/Dockerfile text eol=lf

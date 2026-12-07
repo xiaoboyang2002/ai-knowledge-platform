@@ -73,6 +73,14 @@ P3 页面路由：
 
 viewer 只有 `chat:use` 与 `document:read`，因此看不到后台入口；直接访问 `/admin/*` 会被重定向到 `/chat`。
 
+### P4 单入口
+
+- 浏览器最终只访问 `http://<host>:8080`；开发期是 Vite `5173`，生产是 Nginx `8080`。
+- Nginx 路径：`/api/auth|users|roles|permissions|documents` → admin；其余 `/api` → chat；`/` → web。
+- `/api/health` 是 chat 健康检查，`/api/health` 不经过 admin；admin 的 `/api/health` 只在容器内检查。
+- SSE `/api/chat` 必须关闭 `proxy_buffering`（`infra/nginx.conf` 已配置）。
+- PostgreSQL：`platform_admin`、`platform_chat` 两个库，结构由 Alembic 管理。
+
 ## P2：文档同步
 
 admin 文档写接口：

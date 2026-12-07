@@ -39,7 +39,7 @@ class Settings(BaseSettings):
     rag_service_token: str = "dev-rag-service-token-change-me"
 
     # ---- 存储 ----
-    database_url: str = "sqlite:///data/chat.db"
+    database_url: str = "postgresql+psycopg://platform:platform@127.0.0.1:5432/platform_chat"
 
     # ---- 其他 ----
     log_dir: str = "data/logs"

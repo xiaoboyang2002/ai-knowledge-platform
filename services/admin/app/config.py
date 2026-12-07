@@ -18,7 +18,7 @@ class Settings(BaseSettings):
     env: str = "dev"
     version: str = "1.0.0"
 
-    database_url: str = "sqlite:///data/rbac.db"
+    database_url: str = "postgresql+psycopg://platform:platform@127.0.0.1:5432/platform_admin"
     redis_url: str = "redis://127.0.0.1:6379/0"
     cache_enabled: bool = True
     cache_ttl: int = 60

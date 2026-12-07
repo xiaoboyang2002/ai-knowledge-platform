@@ -6,9 +6,9 @@
 import puppeteer from 'puppeteer-core'
 
 const EDGE = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe'
-const WEB = 'http://127.0.0.1:5173'
-const ADMIN = 'http://127.0.0.1:8200'
-const CHAT = 'http://127.0.0.1:8100'
+const WEB = process.env.E2E_WEB || 'http://127.0.0.1:5173'
+const ADMIN = process.env.E2E_ADMIN || 'http://127.0.0.1:8200'
+const CHAT = process.env.E2E_CHAT || 'http://127.0.0.1:8100'
 const stamp = Date.now().toString().slice(-7)
 const username = `p3user${stamp}`
 const password = 'p3pass12345'
@@ -100,6 +100,7 @@ async function openAdminDocuments() {
   await page.click('[data-testid="admin-entry"]')
   await page.waitForFunction(() => location.pathname.startsWith('/admin/'), { timeout: 30000 })
   await page.waitForSelector('[data-testid="nav-documents"]', { timeout: 20000 })
+  await page.waitForSelector('[data-doc-id]', { timeout: 30000 })
 }
 
 async function goAdminNav(name) {
